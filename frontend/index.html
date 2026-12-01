@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>云选商城 · 智能客服</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="云选商城智能客服">
+      <span class="brand-mark">云</span>
+      <span class="brand-copy">
+        <strong>云选商城</strong>
+        <small>智能客服 · 订单 / 物流 / 售后 / 商品</small>
+      </span>
+    </a>
+
+    <div class="top-actions">
+      <span class="status" id="statusPill" aria-live="polite">
+        <i class="status-dot"></i>
+        <span id="statusText">连接中</span>
+      </span>
+      <button class="ghost-btn" id="settingsBtn" type="button">设置</button>
+      <button class="ghost-btn" id="resetBtn" type="button">新会话</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <aside class="sidebar" aria-label="快捷服务">
+      <div class="side-heading">快捷服务</div>
+
+      <button class="service-card" type="button" data-prompt="查询订单详情">
+        <span class="service-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+        </span>
+        <span><b>查询订单</b><small>订单状态、金额、收货信息</small></span>
+      </button>
+
+      <button class="service-card" type="button" data-prompt="查询物流">
+        <span class="service-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        </span>
+        <span><b>物流跟踪</b><small>已发货订单的实时轨迹</small></span>
+      </button>
+
+      <button class="service-card" type="button" data-prompt="申请售后">
+        <span class="service-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-4l2 2"/><path d="M20 4v4h-4M20 14a8 8 0 0 1-14 4l-2-2"/><path d="M4 20v-4h4"/></svg>
+        </span>
+        <span><b>退换售后</b><small>退款、退货、换货申请</small></span>
+      </button>
+
+      <button class="service-card" type="button" data-prompt="有哪些手机商品">
+        <span class="service-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.1 6.1L20 11l-5.9 1.9L12 19l-2.1-6.1L4 11l5.9-1.9L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
+        </span>
+        <span><b>商品推荐</b><small>手机、家电、美妆等商品咨询</small></span>
+      </button>
+
+      <div class="side-note">
+        <span class="side-note-label">支持的问题</span>
+        <p>订单查询与修改、取消订单、物流进度、退换售后、商品参数与推荐。</p>
+      </div>
+    </aside>
+
+    <section class="chat-panel" aria-label="客服对话">
+      <div class="chat-header">
+        <div class="chat-title">
+          <span class="agent-avatar">客</span>
+          <span>
+            <b>云选客服</b>
+            <small><i class="online-dot"></i> 在线 · YAML Flow</small>
+          </span>
+        </div>
+        <label class="user-select">
+          <span>用户</span>
+          <select id="userIdSelect" aria-label="当前用户">
+            <option value="1001">1001</option>
+            <option value="1002">1002</option>
+            <option value="1003">1003</option>
+            <option value="1004">1004</option>
+            <option value="1005">1005</option>
+            <option value="1006">1006</option>
+            <option value="1007">1007</option>
+            <option value="1008">1008</option>
+            <option value="1009">1009</option>
+            <option value="1010">1010</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="messages" id="messageList" role="log" aria-live="polite"></div>
+
+      <div class="quick-bar" aria-label="快捷提问">
+        <button type="button" data-prompt="查询订单详情">查订单</button>
+        <button type="button" data-prompt="查询物流">查物流</button>
+        <button type="button" data-prompt="申请售后">申请售后</button>
+        <button type="button" data-prompt="有哪些手机商品">商品推荐</button>
+      </div>
+
+      <form class="composer" id="composer">
+        <textarea id="messageInput" rows="1" maxlength="4000" placeholder="描述您的问题，例如：帮我查一下最近的订单…" aria-label="输入消息"></textarea>
+        <button class="send-btn" id="sendBtn" type="submit" aria-label="发送消息">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></svg>
+        </button>
+      </form>
+      <div class="composer-hint">Enter 发送 · Shift + Enter 换行</div>
+    </section>
+
+    <aside class="context-rail" aria-label="会话信息">
+      <div class="rail-card">
+        <div class="rail-eyebrow">当前会话</div>
+        <div class="session-row"><span>用户 ID</span><b id="railUserId">1001</b></div>
+        <div class="session-row"><span>会话</span><code id="railSession">—</code></div>
+        <div class="session-row"><span>运行时</span><b>YAML Flow</b></div>
+        <button class="rail-reset" id="railResetBtn" type="button">开始新会话</button>
+      </div>
+
+      <div class="rail-card promise-card">
+        <div class="rail-eyebrow">服务承诺</div>
+        <ul>
+          <li><span>7</span> 天无理由退换</li>
+          <li><span>24</span> 小时快速响应</li>
+          <li><span>100%</span> 正品保障</li>
+        </ul>
+      </div>
+
+      <div class="rail-card">
+        <div class="rail-eyebrow">试试这样问</div>
+        <button class="ask-link" type="button" data-prompt="帮我查一下订单详情">“帮我查一下订单详情”</button>
+        <button class="ask-link" type="button" data-prompt="我的快递到哪了">“我的快递到哪了”</button>
+        <button class="ask-link" type="button" data-prompt="有哪些手机商品">“有哪些手机商品”</button>
+      </div>
+    </aside>
+  </main>
+
+  <dialog class="settings" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog" id="settingsForm">
+      <div class="settings-head">
+        <div>
+          <span class="rail-eyebrow">Connection</span>
+          <h2 id="settingsTitle">连接设置</h2>
+        </div>
+        <button class="icon-btn" value="cancel" type="submit" aria-label="关闭">×</button>
+      </div>
+      <label class="field">
+        <span>API 地址</span>
+        <input id="apiBaseInput" type="url" placeholder="留空表示同源，例如 http://127.0.0.1:8080">
+        <small>同源打开时留空即可；独立静态服务器可填写后端地址。</small>
+      </label>
+      <div class="settings-actions">
+        <button class="ghost-btn" value="cancel" type="submit">取消</button>
+        <button class="primary-btn" id="saveSettingsBtn" value="default" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">请启用 JavaScript 以使用智能客服。</div>
+  </noscript>
+
+  <script src="app.js"></script>
+</body>
+</html>
