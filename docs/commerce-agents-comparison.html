@@ -1,0 +1,695 @@
+<title>Commerce Agents 对比</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* 设计：技术评审文档；青绿=本项目，琥珀=参考实现 */
+  :root {
+    --bg: #f2f4f5;
+    --surface: #ffffff;
+    --surface-2: #e7edef;
+    --surface-3: #f7fafb;
+    --fg: #122027;
+    --muted: #586a75;
+    --line: #c7d4da;
+    --line-strong: #9aadb7;
+    --ours: #0f766e;
+    --ours-soft: #d8efea;
+    --ours-ink: #0a4f4a;
+    --ref: #b45309;
+    --ref-soft: #fbeed2;
+    --ref-ink: #7c3d06;
+    --code-bg: #e7eef1;
+    --shadow: 0 1px 0 rgba(18, 32, 39, 0.04);
+    --font-display: "Space Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-body: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1519;
+      --surface: #131d22;
+      --surface-2: #1a262c;
+      --surface-3: #10191e;
+      --fg: #e6eef2;
+      --muted: #9aafb9;
+      --line: #2a3a43;
+      --line-strong: #445863;
+      --ours: #5eead4;
+      --ours-soft: #123f3b;
+      --ours-ink: #a7f3e8;
+      --ref: #fbbf24;
+      --ref-soft: #3a2a0a;
+      --ref-ink: #fde68a;
+      --code-bg: #0f181d;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1519;
+    --surface: #131d22;
+    --surface-2: #1a262c;
+    --surface-3: #10191e;
+    --fg: #e6eef2;
+    --muted: #9aafb9;
+    --line: #2a3a43;
+    --line-strong: #445863;
+    --ours: #5eead4;
+    --ours-soft: #123f3b;
+    --ours-ink: #a7f3e8;
+    --ref: #fbbf24;
+    --ref-soft: #3a2a0a;
+    --ref-ink: #fde68a;
+    --code-bg: #0f181d;
+    --shadow: none;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.65;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1180px; margin: 0 auto; padding-block: 44px 80px; }
+  a { color: var(--ours); text-underline-offset: 3px; }
+  a.ref { color: var(--ref); }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 5.6vw, 3.6rem);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+  }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .hero {
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hero-lead {
+    max-width: 72ch;
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: clamp(0.98rem, 1.3vw, 1.08rem);
+  }
+  .project-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 28px;
+  }
+  .project {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    min-width: 0;
+  }
+  .project.ours { border-top: 3px solid var(--ours); }
+  .project.ref { border-top: 3px solid var(--ref); }
+  .project .label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .project.ours .label { color: var(--ours); }
+  .project.ref .label { color: var(--ref); }
+  .project h2 { margin: 5px 0 6px; font-size: 1.12rem; }
+  .project p { margin: 0; color: var(--muted); font-size: 0.86rem; }
+  .project .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .chip.ours { border-color: var(--ours); background: var(--ours-soft); color: var(--ours-ink); }
+  .chip.ref { border-color: var(--ref); background: var(--ref-soft); color: var(--ref-ink); }
+
+  .verdict {
+    margin-top: 22px;
+    padding: 18px 20px;
+    background: var(--surface-2);
+    border-radius: 12px;
+    border-left: 4px solid var(--ours);
+    color: var(--fg);
+    font-size: 0.94rem;
+  }
+  .verdict strong { font-weight: 600; }
+
+  .section { margin-top: 58px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+  .section-num {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  h2 { margin: 0; font-size: clamp(1.4rem, 2.5vw, 1.95rem); letter-spacing: -0.02em; }
+  .lead { max-width: 76ch; margin: 8px 0 22px; color: var(--muted); }
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  table.compare { min-width: 760px; }
+  th, td {
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+    border-top: 1px solid var(--line);
+  }
+  thead th {
+    border-top: 0;
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  tbody tr:first-child td { border-top: 0; }
+  td { color: var(--muted); min-width: 0; }
+  td.dim { color: var(--fg); font-weight: 600; white-space: nowrap; }
+  td.ours-cell { border-left: 2px solid var(--ours-soft); }
+  td.ref-cell { border-left: 2px solid var(--ref-soft); }
+  td strong { color: var(--fg); font-weight: 600; }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.78em;
+    background: var(--code-bg);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+
+  .figure {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 18px 12px;
+    box-shadow: var(--shadow);
+  }
+  .figure-scroll { overflow-x: auto; }
+  .diagram { display: block; width: 100%; height: auto; min-width: 760px; }
+  figcaption { margin-top: 8px; color: var(--muted); font-size: 0.78rem; line-height: 1.55; }
+  .diagram text { font-family: var(--font-body); }
+  .dg-label { fill: var(--fg); font-size: 12px; font-weight: 600; }
+  .dg-sub { fill: var(--muted); font-size: 10.5px; }
+  .dg-mono { font-family: var(--font-mono); fill: var(--muted); font-size: 10px; }
+  .dg-box { fill: var(--surface-3); stroke: var(--line); stroke-width: 1.2; }
+  .dg-ours { fill: var(--ours-soft); stroke: var(--ours); stroke-width: 1.5; }
+  .dg-ref { fill: var(--ref-soft); stroke: var(--ref); stroke-width: 1.5; }
+  .dg-line { stroke: var(--line-strong); stroke-width: 1.2; fill: none; }
+  .dg-line-ours { stroke: var(--ours); stroke-width: 1.4; fill: none; }
+  .dg-line-ref { stroke: var(--ref); stroke-width: 1.4; fill: none; }
+  .dg-arrow { fill: var(--line-strong); }
+  .dg-arrow-ours { fill: var(--ours); }
+  .dg-arrow-ref { fill: var(--ref); }
+  .dg-lane { fill: var(--muted); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .card {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .card.ours { border-top: 3px solid var(--ours); }
+  .card.ref { border-top: 3px solid var(--ref); }
+  .card h3 { margin: 0 0 8px; font-size: 1rem; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.86rem; }
+  .card ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.85rem; }
+  .card li + li { margin-top: 5px; }
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .card.ours .kicker { color: var(--ours); }
+  .card.ref .kicker { color: var(--ref); }
+
+  .callout {
+    margin-top: 18px;
+    padding: 14px 17px;
+    background: var(--surface-2);
+    border-left: 3px solid var(--ours);
+    border-radius: 0 10px 10px 0;
+    font-size: 0.88rem;
+  }
+  .callout.warn { border-left-color: var(--ref); }
+  .callout p { margin: 0; color: var(--fg); }
+  .callout p + p { margin-top: 6px; }
+
+  .roadmap {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .phase {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 14px;
+    align-items: start;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .phase .p0 {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--ref);
+    text-transform: uppercase;
+  }
+  .phase b { font-size: 0.9rem; }
+  .phase span { color: var(--muted); font-size: 0.84rem; }
+
+  footer {
+    margin-top: 60px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.78rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    justify-content: space-between;
+  }
+
+  @media (max-width: 860px) {
+    .project-grid, .two-col { grid-template-columns: 1fr; }
+    .phase { grid-template-columns: 1fr; gap: 4px; }
+    .figure { padding: 12px 12px 8px; }
+  }
+  @media (max-width: 420px) {
+    body { font-size: 14.5px; }
+  }
+</style>
+
+<div class="page">
+  <header class="hero">
+    <p class="eyebrow">Architecture review · 2026-12</p>
+    <h1>Commerce Agents 架构对比</h1>
+    <p class="hero-lead">
+      ECS Flow Agent 与 Anthropic Claude Commerce Agents 的定位、编排、运行时、安全与工程化对比。
+      一个面向可运行的电商客服，一个面向可复用的 commerce agent 参考架构。
+    </p>
+
+    <div class="project-grid">
+      <div class="project ours">
+        <span class="label">This project</span>
+        <h2>ECS Flow Agent</h2>
+        <p>通用 flowagent 引擎 + 电商业务核心；YAML Flow 与 LangGraph 双运行时，MySQL + Neo4j GraphRAG。</p>
+        <div class="chips">
+          <span class="chip ours">YAML Flow</span>
+          <span class="chip ours">LangGraph 1.x</span>
+          <span class="chip ours">GraphRAG</span>
+          <span class="chip ours">自动模型降级</span>
+        </div>
+      </div>
+      <div class="project ref">
+        <span class="label">Reference</span>
+        <h2>Claude Commerce Agents</h2>
+        <p>Anthropic 的 commerce agent 参考实现；shopping + merchant 双角色，Messages API / Agent SDK / Managed Agents 三条路径。</p>
+        <div class="chips">
+          <span class="chip ref">Claude</span>
+          <span class="chip ref">3 runtimes</span>
+          <span class="chip ref">Skills + Tools</span>
+          <span class="chip ref">Safety gates</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <strong>结论先行：</strong>两者不是替代关系。本项目更像“一个真实电商客服的完整实现”，参考仓库更像“一套 commerce agent 的平台工程范式”。
+      本项目胜在真实业务数据、GraphRAG、双运行时与多模型降级；参考仓库胜在双角色抽象、运行时可移植、写操作安全闸门与 MCP/插件生态。
+    </div>
+  </header>
+
+  <section class="section" aria-labelledby="glance">
+    <div class="section-head"><span class="section-num">01</span><h2 id="glance">一页看清差异</h2></div>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead>
+          <tr><th>维度</th><th>ECS Flow Agent</th><th>Claude Commerce Agents</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="dim">定位</td><td class="ours-cell">可运行的电商客服应用 + 双运行时实验</td><td class="ref-cell">commerce agent 平台参考实现，不接收贡献、不维护</td></tr>
+          <tr><td class="dim">业务角色</td><td class="ours-cell">客服侧：订单、物流、售后、商品知识</td><td class="ref-cell">shopping agent + merchant agent，前后台双角色</td></tr>
+          <tr><td class="dim">业务范围</td><td class="ours-cell">7 条 Flow、4 个业务域、17 张 MySQL 表</td><td class="ref-cell">每角色 5 个 skills，共 10 个业务技能；4 个行业示例</td></tr>
+          <tr><td class="dim">编排方式</td><td class="ours-cell">YAML Flow + 确定性 FlowPolicy；LangGraph supervisor 镜像</td><td class="ref-cell">一个模型拥有对话，static prompt + tools + skills 驱动</td></tr>
+          <tr><td class="dim">运行时</td><td class="ours-cell">本地 Python 应用：FastAPI / CLI / LangGraph 1.0.7</td><td class="ref-cell">Messages API / Agent SDK / Managed Agents 三条路径</td></tr>
+          <tr><td class="dim">模型</td><td class="ours-cell">OpenAI 兼容多供应商：Agnes 3.0 Flash → 2.5 Flash → Qwen3-8B</td><td class="ref-cell">Claude Sonnet/Opus/Haiku；Anthropic API、Vertex、Bedrock、Foundry</td></tr>
+          <tr><td class="dim">数据层</td><td class="ours-cell">MySQL 17 表 + Neo4j 图数据库（271 节点 / 14 索引）</td><td class="ref-cell">后端接口抽象；示例用 fixtures/SQLite，不内置业务库</td></tr>
+          <tr><td class="dim">检索</td><td class="ours-cell">GraphRAG：bge 向量 + jieba 全文 + LLM 生成 Cypher</td><td class="ref-cell">后端 search 工具；无内置图数据库/向量库</td></tr>
+          <tr><td class="dim">安全</td><td class="ours-cell">按钮确认；Action 直接写 MySQL</td><td class="ref-cell">fencing、provenance gates、caps、staging、host approval</td></tr>
+          <tr><td class="dim">记忆</td><td class="ours-cell">Tracker 会话状态；无长期事实记忆</td><td class="ref-cell">MemoryFact + 提取/校验/保留/删除生命周期</td></tr>
+          <tr><td class="dim">UI / 交付</td><td class="ours-cell">文本 + 按钮 + Inspect 页</td><td class="ref-cell">流式 UI events、presentation components、Next.js 前台/后台</td></tr>
+          <tr><td class="dim">扩展机制</td><td class="ours-cell">flows/*.yml + actions/*.py + adapters</td><td class="ref-cell">SKILL.md + tool registry + Backend 接口 + MCP + Claude Code 插件</td></tr>
+          <tr><td class="dim">工程化</td><td class="ours-cell">6/6 行为对比脚本、compileall</td><td class="ref-cell">pytest、ruff、CI、smoke、verify、check.py、213 个 Python 文件</td></tr>
+          <tr><td class="dim">许可证</td><td class="ours-cell">当前仓库未附 LICENSE</td><td class="ref-cell">Apache-2.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="paths">
+    <div class="section-head"><span class="section-num">02</span><h2 id="paths">控制路径：确定性 Flow vs 模型工具循环</h2></div>
+    <p class="lead">
+      最核心的差异不在模型，而在“谁决定下一步”。本项目的下一步由 Flow/策略决定；参考实现把下一步交给模型，再用代码闸门约束写操作。
+    </p>
+
+    <figure class="figure">
+      <div class="figure-scroll">
+        <svg class="diagram" viewBox="0 0 960 360" role="img" aria-label="两条请求路径对比：ECS Flow Agent 通过命令与 Flow 执行，Claude Commerce Agents 通过模型工具循环与安全闸门执行。">
+          <defs>
+            <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="dg-arrow"></path>
+            </marker>
+            <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="dg-arrow-ours"></path>
+            </marker>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="dg-arrow-ref"></path>
+            </marker>
+          </defs>
+
+          <text x="24" y="28" class="dg-lane">ECS FLOW AGENT · DETERMINISTIC</text>
+          <rect x="20" y="52" width="132" height="58" rx="9" class="dg-ours"></rect>
+          <text x="86" y="76" text-anchor="middle" class="dg-label">用户消息</text>
+          <text x="86" y="93" text-anchor="middle" class="dg-sub">自然语言 / 按钮</text>
+
+          <rect x="178" y="52" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="253" y="76" text-anchor="middle" class="dg-label">命令 / 监督路由</text>
+          <text x="253" y="93" text-anchor="middle" class="dg-sub">start flow / intent</text>
+
+          <rect x="354" y="52" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="429" y="76" text-anchor="middle" class="dg-label">Flow / Action</text>
+          <text x="429" y="93" text-anchor="middle" class="dg-sub">确定性步骤</text>
+
+          <rect x="530" y="52" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="605" y="76" text-anchor="middle" class="dg-label">ecs/core</text>
+          <text x="605" y="93" text-anchor="middle" class="dg-sub">service / orm</text>
+
+          <rect x="706" y="52" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="781" y="76" text-anchor="middle" class="dg-label">MySQL / Neo4j</text>
+          <text x="781" y="93" text-anchor="middle" class="dg-sub">SQL / GraphRAG</text>
+
+          <line x1="152" y1="81" x2="176" y2="81" class="dg-line-ours" marker-end="url(#ao)"></line>
+          <line x1="328" y1="81" x2="352" y2="81" class="dg-line-ours" marker-end="url(#ao)"></line>
+          <line x1="504" y1="81" x2="528" y2="81" class="dg-line-ours" marker-end="url(#ao)"></line>
+          <line x1="680" y1="81" x2="704" y2="81" class="dg-line-ours" marker-end="url(#ao)"></line>
+          <text x="164" y="72" text-anchor="middle" class="dg-mono">text</text>
+          <text x="340" y="72" text-anchor="middle" class="dg-mono">command</text>
+          <text x="516" y="72" text-anchor="middle" class="dg-mono">call</text>
+          <text x="692" y="72" text-anchor="middle" class="dg-mono">SQL / Cypher</text>
+
+          <text x="24" y="164" class="dg-mono">no code-level write gate between Action and DB</text>
+
+          <text x="24" y="226" class="dg-lane">CLAUDE COMMERCE AGENTS · MODEL + TOOL LOOP</text>
+          <rect x="20" y="250" width="132" height="58" rx="9" class="dg-ref"></rect>
+          <text x="86" y="274" text-anchor="middle" class="dg-label">用户消息</text>
+          <text x="86" y="291" text-anchor="middle" class="dg-sub">stream / session</text>
+
+          <rect x="178" y="250" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="253" y="274" text-anchor="middle" class="dg-label">Model turn loop</text>
+          <text x="253" y="291" text-anchor="middle" class="dg-sub">prompt + tools</text>
+
+          <rect x="354" y="250" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="429" y="274" text-anchor="middle" class="dg-label">Tool executor</text>
+          <text x="429" y="291" text-anchor="middle" class="dg-sub">contracts / skills</text>
+
+          <rect x="530" y="250" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="605" y="274" text-anchor="middle" class="dg-label">Gates</text>
+          <text x="605" y="291" text-anchor="middle" class="dg-sub">fencing / provenance / caps</text>
+
+          <rect x="706" y="250" width="150" height="58" rx="9" class="dg-box"></rect>
+          <text x="781" y="274" text-anchor="middle" class="dg-label">Backend / MCP</text>
+          <text x="781" y="291" text-anchor="middle" class="dg-sub">host approval / write</text>
+
+          <line x1="152" y1="279" x2="176" y2="279" class="dg-line-ref" marker-end="url(#ar)"></line>
+          <line x1="328" y1="279" x2="352" y2="279" class="dg-line-ref" marker-end="url(#ar)"></line>
+          <line x1="504" y1="279" x2="528" y2="279" class="dg-line-ref" marker-end="url(#ar)"></line>
+          <line x1="680" y1="279" x2="704" y2="279" class="dg-line-ref" marker-end="url(#ar)"></line>
+          <text x="164" y="270" text-anchor="middle" class="dg-mono">messages</text>
+          <text x="340" y="270" text-anchor="middle" class="dg-mono">tool_use</text>
+          <text x="516" y="270" text-anchor="middle" class="dg-mono">validate</text>
+          <text x="692" y="270" text-anchor="middle" class="dg-mono">allowed</text>
+        </svg>
+      </div>
+      <figcaption>
+        本项目的控制权在 Flow/策略；参考实现的控制权在模型，安全规则在 Tool executor 与 host approval 中兜底。
+      </figcaption>
+    </figure>
+
+    <div class="two-col">
+      <div class="card ours">
+        <span class="kicker">Control plane</span>
+        <h3>项目 A：先定流程，再让模型理解</h3>
+        <ul>
+          <li>LLMCommandGenerator 只输出有限命令：start flow / set slot / knowledge_answer。</li>
+          <li>FlowPolicy 决定下一步；LangGraph supervisor 是同一业务图的第二种表达。</li>
+          <li>优点是稳定、可测试、业务可读；代价是开放式探索能力较弱。</li>
+        </ul>
+      </div>
+      <div class="card ref">
+        <span class="kicker">Control plane</span>
+        <h3>参考 B：模型拥有对话，工具与闸门约束</h3>
+        <ul>
+          <li>静态 prompt + tools[] 字节级稳定，SKILL.md 定义五类流程。</li>
+          <li>模型自由选择工具；executor、gates、grounding 在工具调用内执行。</li>
+          <li>优点是开放、跨行业、可移植；代价是更依赖模型质量与安全工程。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="scope">
+    <div class="section-head"><span class="section-num">03</span><h2 id="scope">业务范围：客服侧 vs 前后台双角色</h2></div>
+    <p class="lead">
+      本项目聚焦“客户来找客服”的场景；参考实现同时覆盖“客户买东西”和“商家运营后台”，业务面更宽。
+    </p>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th>能力</th><th>ECS Flow Agent</th><th>Claude Commerce Agents</th></tr></thead>
+        <tbody>
+          <tr><td class="dim">客户侧</td><td class="ours-cell">订单查询/修改/取消、物流、售后、商品知识问答</td><td class="ref-cell">search-discovery、purchase-research、planning-goals、customer-care、memory-personalization</td></tr>
+          <tr><td class="dim">商家侧</td><td class="ours-cell">无</td><td class="ref-cell">performance-insights、catalog-listings、inventory-operations、pricing-promotions、marketing-campaigns</td></tr>
+          <tr><td class="dim">交易</td><td class="ours-cell">直接改订单状态；无支付</td><td class="ref-cell">checkout 只渲染购物车；不落单、不扣款</td></tr>
+          <tr><td class="dim">行业示例</td><td class="ours-cell">电商客服 1 个垂直</td><td class="ref-cell">retail / travel / telecom / entertainment 4 个垂直</td></tr>
+          <tr><td class="dim">业务编辑</td><td class="ours-cell">改 flows/*.yml 与 actions/*.py</td><td class="ref-cell">改 SKILL.md、tool contracts、backend 实现</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="runtime">
+    <div class="section-head"><span class="section-num">04</span><h2 id="runtime">运行时与模型：本地双运行时 vs 三路径可移植</h2></div>
+    <div class="two-col">
+      <div class="card ours">
+        <span class="kicker">本项目</span>
+        <h3>两条本地路径，一套业务核心</h3>
+        <ul>
+          <li>YAML 版：flowagent 引擎 + FlowPolicy + Action 适配器。</li>
+          <li>LangGraph 版：supervisor + 订单/物流/售后/RAG 子图。</li>
+          <li>模型：Agnes 3.0 Flash → 2.5 Flash → Qwen3-8B 自动降级。</li>
+          <li>部署：FastAPI / CLI / Docker MySQL + Neo4j。</li>
+        </ul>
+      </div>
+      <div class="card ref">
+        <span class="kicker">参考实现</span>
+        <h3>三条路径，共用 prompt / skills / tools</h3>
+        <ul>
+          <li>Messages API：参考 turn loop，示例 host 直接嵌入。</li>
+          <li>Agent SDK：由 Claude Code CLI 跑循环，host 预取 grounding。</li>
+          <li>Managed Agents：托管 agent + 你的 MCP server。</li>
+          <li>模型：Claude Sonnet/Opus/Haiku；支持 Vertex、Bedrock、Foundry、网关。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">
+      <p><strong>工程含义：</strong>本项目优化“同一业务两种写法”的可对比性；参考实现优化“同一 agent 三种部署形态”的可移植性。</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="safety">
+    <div class="section-head"><span class="section-num">05</span><h2 id="safety">安全与写操作：本项目的最大差距</h2></div>
+    <p class="lead">
+      本项目目前依赖流程中的按钮确认；参考实现把安全规则做进了工具调用内部，并在商家写操作上要求宿主批准。这是最值得借鉴的部分。
+    </p>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th>规则</th><th>ECS Flow Agent</th><th>Claude Commerce Agents</th></tr></thead>
+        <tbody>
+          <tr><td class="dim">第三方文本</td><td class="ours-cell">商品/订单文本直接进 prompt</td><td class="ref-cell">fencing：清洗控制字符、伪造 turn 标记、限制长度</td></tr>
+          <tr><td class="dim">写操作来源</td><td class="ours-cell">Action 直接按 order_id 写库</td><td class="ref-cell">provenance gate：只接受本会话工具返回过的 id</td></tr>
+          <tr><td class="dim">订单/售后写</td><td class="ours-cell">确认按钮后直接执行</td><td class="ref-cell">merchant 写操作 staging + host approval</td></tr>
+          <tr><td class="dim">数量/金额</td><td class="ours-cell">无统一代码上限</td><td class="ref-cell">clamp_limit、cart caps、price/promotion guardrails</td></tr>
+          <tr><td class="dim">支付</td><td class="ours-cell">不涉及支付</td><td class="ref-cell">明确不落单、不扣款；checkout 交给宿主</td></tr>
+          <tr><td class="dim">记忆写入</td><td class="ours-cell">无长期记忆</td><td class="ref-cell">validate_fact、写入过滤、保留/删除生命周期</td></tr>
+          <tr><td class="dim">MCP 绑定</td><td class="ours-cell">无 MCP</td><td class="ref-cell">默认 loopback；需要网关才允许外部绑定</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <p><strong>建议优先补：</strong>订单/售后 Action 的 provenance gate + host approval；第三方商品文本 fencing；取消/退款的数量与金额上限。这些比换模型更能降低生产风险。</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="data">
+    <div class="section-head"><span class="section-num">06</span><h2 id="data">数据与检索：真实业务库 vs 后端接口抽象</h2></div>
+    <div class="two-col">
+      <div class="card ours">
+        <span class="kicker">本项目</span>
+        <h3>自带真实数据与 GraphRAG</h3>
+        <ul>
+          <li>MySQL 17 张表：订单、明细、物流、售后、地址、状态字典。</li>
+          <li>Neo4j：271 个电商节点、14 个索引、221 个向量/全文属性。</li>
+          <li>GraphRAG：bge-base-zh 768 维 + jieba 全文 + Cypher 生成/校验。</li>
+          <li>优点：开箱即用、可验证；缺点：与具体库绑定较强。</li>
+        </ul>
+      </div>
+      <div class="card ref">
+        <span class="kicker">参考实现</span>
+        <h3>不拥有你的数据，只定义接口</h3>
+        <ul>
+          <li><code>StorefrontBackend</code> / <code>MerchantBackend</code> 抽象目录、购物车、订单、政策、库存、定价。</li>
+          <li>示例用 fixtures / SQLite；生产实现接你的系统。</li>
+          <li>MCP 连接器留给部署侧；官方连接器是集成目标。</li>
+          <li>优点：可换后端、可多租户；缺点：需要自己实现完整 backend。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">
+      <p><strong>可借鉴：</strong>把当前 <code>ecs/core/services</code> 提升为显式 <code>StorefrontBackend</code> 协议，Action/LangGraph 只依赖协议；这样 GraphRAG 和 MySQL 都可以替换。</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="engineering">
+    <div class="section-head"><span class="section-num">07</span><h2 id="engineering">记忆、UI 与工程化</h2></div>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th>维度</th><th>ECS Flow Agent</th><th>Claude Commerce Agents</th></tr></thead>
+        <tbody>
+          <tr><td class="dim">记忆</td><td class="ours-cell">Tracker 保存槽位与对话；无长期事实</td><td class="ref-cell">MemoryFact、提取、写入过滤、保留/删除、个性化 skill</td></tr>
+          <tr><td class="dim">UI</td><td class="ours-cell">文本 + 按钮 + Inspect 调试页</td><td class="ref-cell">流式 events、presentation tool calls、Next.js 前后台</td></tr>
+          <tr><td class="dim">扩展</td><td class="ours-cell">YAML flows + Python actions + adapters</td><td class="ref-cell">SKILL.md + tool registry + backend + MCP + Claude Code 插件</td></tr>
+          <tr><td class="dim">测试</td><td class="ours-cell">6/6 双版本行为对比、compileall</td><td class="ref-cell">pytest、ruff、CI、smoke_chat、verify_all、check.py</td></tr>
+          <tr><td class="dim">代码量</td><td class="ours-cell">ecs 38 个 py + flowagent 88 个 py</td><td class="ref-cell">213 个 py、10 个业务 SKILL + 6 个插件 skill</td></tr>
+          <tr><td class="dim">文档</td><td class="ours-cell">README、架构 HTML、Neo4j 导入说明</td><td class="ref-cell">README、safety、backends、deployment、每个包 README</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="roadmap">
+    <div class="section-head"><span class="section-num">08</span><h2 id="roadmap">如果要继续演进：建议路线</h2></div>
+    <div class="roadmap">
+      <div class="phase">
+        <span class="p0">P0 · 安全</span>
+        <b>写操作闸门</b>
+        <span>订单/售后 Action 只接受本会话返回过的 id；取消/退款加金额与次数上限；host approval 后再落库。</span>
+      </div>
+      <div class="phase">
+        <span class="p0">P0 · 输入</span>
+        <b>第三方文本 fencing</b>
+        <span>商品描述、订单备注、物流轨迹进入 prompt 前清洗并加固定 fence，避免指令注入。</span>
+      </div>
+      <div class="phase">
+        <span class="p0">P1 · 抽象</span>
+        <b>Backend 协议</b>
+        <span>把 services 收敛为 StorefrontBackend/MerchantBackend 式协议，Action 与 LangGraph 只依赖协议。</span>
+      </div>
+      <div class="phase">
+        <span class="p0">P1 · 角色</span>
+        <b>商家后台 agent</b>
+        <span>增加 performance / listings / inventory / pricing / campaigns 五类能力，与客服侧共享 core。</span>
+      </div>
+      <div class="phase">
+        <span class="p0">P2 · 平台</span>
+        <b>MCP / streaming / memory</b>
+        <span>把 backend 暴露为 MCP；UI 改为流式 presentation events；补长期事实记忆与保留策略。</span>
+      </div>
+      <div class="phase">
+        <span class="p0">P2 · 工程</span>
+        <b>测试与可观测</b>
+        <span>把 compare_versions 扩为 pytest 套件；加 model-call 日志、缓存命中、smoke 场景。</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="choose">
+    <div class="section-head"><span class="section-num">09</span><h2 id="choose">什么时候用哪个</h2></div>
+    <div class="two-col">
+      <div class="card ours">
+        <span class="kicker">Use this project when</span>
+        <h3>你要落地一个具体的电商客服</h3>
+        <ul>
+          <li>已有 MySQL 订单/物流/售后数据，或需要 Neo4j 商品知识问答。</li>
+          <li>流程相对固定，希望 LLM 只做理解、不让它自由决定写操作。</li>
+          <li>需要 YAML 与 LangGraph 两种写法做团队迁移或对照。</li>
+          <li>需要国内多模型供应商与自动降级。</li>
+        </ul>
+      </div>
+      <div class="card ref">
+        <span class="kicker">Use the reference when</span>
+        <h3>你要设计一个 commerce agent 平台</h3>
+        <ul>
+          <li>同时服务购物者和商家运营，需要双角色与统一安全模型。</li>
+          <li>要跑在 Claude API、Vertex、Bedrock、Foundry 或自建网关。</li>
+          <li>需要 MCP、Managed Agents、Claude Code 插件与多行业示例。</li>
+          <li>更看重写操作审计、provenance、host approval 与长期记忆。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">
+      <p><strong>最务实的组合：</strong>保留本项目的真实数据、GraphRAG 与双运行时；把参考仓库的 backend 接口、fencing、provenance gates、host approval 借进来。不要为了“像参考仓库”而重写成 Claude-only。</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>对比对象：<a href="https://github.com/anthropics/commerce-agents" target="_blank" rel="noreferrer">anthropics/commerce-agents</a> · <a href="https://github.com/hfhfn/ecs-flow-agent" target="_blank" rel="noreferrer">hfhfn/ecs-flow-agent</a></span>
+    <span>参考文档：README · safety.md · backends.md · deployment.md</span>
+  </footer>
+</div>

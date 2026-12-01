@@ -2,6 +2,8 @@
 
 电商客服项目：`flowagent` 是通用对话引擎，业务代码统一放在 `ecs/`。
 
+架构对比文档：[ECS Flow Agent vs Claude Commerce Agents](docs/commerce-agents-comparison.html)。
+
 ## 目录结构
 
 ```text
