@@ -1,0 +1,44 @@
+# -*- coding: utf-8 -*-
+# 端点配置文件
+
+# LLM模型配置（Agnes AI 默认，SiliconFlow 可选，均为 OpenAI 兼容接口）
+models:
+  default:
+    type: openai
+    model: ${AGNES_MODEL:agnes-3.0-flash}
+    api_base: ${AGNES_BASE_URL:https://apihub.agnes-ai.com/v1}
+    api_key: ${AGNES_API_KEY}
+    temperature: 0.1
+    fallbacks: [agnes_fallback, siliconflow]
+  # 降级模型：主模型不可用时可切换使用
+  agnes_fallback:
+    type: openai
+    model: ${AGNES_FALLBACK_MODEL:agnes-2.5-flash}
+    api_base: ${AGNES_BASE_URL:https://apihub.agnes-ai.com/v1}
+    api_key: ${AGNES_API_KEY}
+    temperature: 0.1
+    fallbacks: [siliconflow]
+  siliconflow:
+    type: openai
+    model: ${SILICONFLOW_MODEL:Qwen/Qwen3-8B}
+    api_base: ${SILICONFLOW_BASE_URL:https://api.siliconflow.cn/v1}
+    api_key: ${SILICONFLOW_API_KEY}
+    temperature: 0.1
+
+# 向量存储配置 (Neo4j)
+vector_store:
+  uri: ${NEO4J_URI:bolt://localhost:7687}
+  user: ${NEO4J_USER:neo4j}
+  password: ${NEO4J_PASSWORD}
+
+# 数据库配置 (MySQL)
+database:
+  url: mysql+pymysql://${MYSQL_USER:root}:${MYSQL_PASSWORD}@${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ecs}
+
+# Tracker存储配置
+tracker_store:
+  type: memory
+
+# NLG配置
+nlg:
+  rephrase_enabled: false

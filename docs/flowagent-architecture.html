@@ -1,0 +1,818 @@
+<title>FlowAgent 双引擎架构</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* 设计：冷灰技术纸 + 单一青绿信号色；业务层与代码层共用一套版式 */
+  :root {
+    --bg: #f2f5f6;
+    --surface: #ffffff;
+    --surface-2: #e8eef0;
+    --surface-3: #f7fafb;
+    --fg: #142028;
+    --muted: #5a6b76;
+    --line: #c8d5db;
+    --line-strong: #9fb2bc;
+    --accent: #0f766e;
+    --accent-soft: #d8efea;
+    --accent-ink: #0a4f4a;
+    --warn: #b45309;
+    --warn-soft: #fbeed2;
+    --warn-ink: #7c3d06;
+    --code-bg: #e7eef1;
+    --shadow: 0 1px 0 rgba(20, 32, 40, 0.04);
+    --font-display: "Space Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-body: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1418;
+      --surface: #131c22;
+      --surface-2: #1a252c;
+      --surface-3: #10181d;
+      --fg: #e7eef2;
+      --muted: #9bb0bb;
+      --line: #2a3a43;
+      --line-strong: #445863;
+      --accent: #5eead4;
+      --accent-soft: #123f3b;
+      --accent-ink: #a7f3e8;
+      --warn: #fbbf24;
+      --warn-soft: #3a2a0a;
+      --warn-ink: #fde68a;
+      --code-bg: #0f181d;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1418;
+    --surface: #131c22;
+    --surface-2: #1a252c;
+    --surface-3: #10181d;
+    --fg: #e7eef2;
+    --muted: #9bb0bb;
+    --line: #2a3a43;
+    --line-strong: #445863;
+    --accent: #5eead4;
+    --accent-soft: #123f3b;
+    --accent-ink: #a7f3e8;
+    --warn: #fbbf24;
+    --warn-soft: #3a2a0a;
+    --warn-ink: #fde68a;
+    --code-bg: #0f181d;
+    --shadow: none;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.65;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  .page { max-width: 1160px; margin: 0 auto; padding-block: 44px 80px; }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 5.6vw, 3.7rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-weight: 700;
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
+    gap: clamp(24px, 5vw, 64px);
+    align-items: end;
+    padding-bottom: 30px;
+    border-bottom: 1px solid var(--line);
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-position: top left;
+    background-repeat: repeat;
+    background-clip: content-box;
+  }
+  .hero-copy { padding-top: 18px; background: var(--bg); }
+  .hero-lead {
+    max-width: 62ch;
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: clamp(0.98rem, 1.3vw, 1.1rem);
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .fact { background: var(--surface); padding: 16px 16px 14px; min-width: 0; }
+  .fact b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .fact span {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .section { margin-top: 64px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 1px;
+  }
+  .section-num {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+  }
+  h2 {
+    margin: 0;
+    font-size: clamp(1.45rem, 2.6vw, 2rem);
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+  .lead {
+    max-width: 72ch;
+    margin: 10px 0 24px;
+    color: var(--muted);
+  }
+
+  .figure {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px 20px 14px;
+    box-shadow: var(--shadow);
+  }
+  .figure-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .diagram { display: block; width: 100%; height: auto; min-width: 740px; }
+  figcaption {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .card {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 17px 18px;
+  }
+  .card h3 {
+    margin: 0 0 6px;
+    font-size: 0.98rem;
+    letter-spacing: -0.01em;
+  }
+  .card p { margin: 0; color: var(--muted); font-size: 0.86rem; }
+  .card .tag {
+    display: inline-block;
+    margin-bottom: 9px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  table.matrix { min-width: 680px; }
+  th, td {
+    padding: 13px 16px;
+    text-align: left;
+    vertical-align: top;
+    border-top: 1px solid var(--line);
+  }
+  thead th {
+    border-top: 0;
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  tbody tr:first-child td { border-top: 0; }
+  td { color: var(--muted); }
+  td strong { color: var(--fg); font-weight: 600; }
+  .layer-name {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  code, .mono {
+    font-family: var(--font-mono);
+    font-size: 0.78em;
+    background: var(--code-bg);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    display: inline-block;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 0.74rem;
+    line-height: 1.55;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill.accent { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+  .pill.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn-ink); }
+  .yes { color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .no { color: var(--muted); white-space: nowrap; }
+
+  .note {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 0.83rem;
+  }
+  .callout {
+    margin-top: 18px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    border-radius: 0 10px 10px 0;
+    padding: 14px 17px;
+    color: var(--fg);
+    font-size: 0.88rem;
+  }
+  .callout p { margin: 0; }
+  .callout p + p { margin-top: 6px; }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+
+  pre {
+    margin: 16px 0 0;
+    padding: 16px 18px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    line-height: 1.7;
+    color: var(--fg);
+  }
+  pre .dim { color: var(--muted); }
+
+  .split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .data-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    min-width: 0;
+  }
+  .data-card h3 { margin: 0 0 4px; font-size: 1rem; }
+  .data-card .kicker {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .data-card ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.84rem; }
+  .data-card li + li { margin-top: 5px; }
+
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .step {
+    flex: 1 1 150px;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 13px;
+  }
+  .step b { display: block; font-size: 0.84rem; font-weight: 600; }
+  .step span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.72rem; }
+  .arrow-x {
+    align-self: center;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    flex: 0 0 auto;
+  }
+
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .module {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .module .path {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--accent);
+    overflow-wrap: anywhere;
+  }
+  .module h3 { margin: 6px 0 7px; font-size: 0.98rem; }
+  .module p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+  .module .files {
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    line-height: 1.6;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  footer {
+    margin-top: 64px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.78rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    justify-content: space-between;
+  }
+
+  /* SVG 图 */
+  .diagram text { font-family: var(--font-body); }
+  .dg-label { fill: var(--fg); font-size: 13px; font-weight: 600; }
+  .dg-sub { fill: var(--muted); font-size: 11px; }
+  .dg-mono { font-family: var(--font-mono); fill: var(--muted); font-size: 10.5px; }
+  .dg-note { fill: var(--muted); font-size: 10.5px; }
+  .dg-box { fill: var(--surface-3); stroke: var(--line); stroke-width: 1.2; }
+  .dg-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .dg-box-warn { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.3; }
+  .dg-line { stroke: var(--line-strong); stroke-width: 1.3; fill: none; }
+  .dg-line-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .dg-dash { stroke-dasharray: 5 4; }
+  .dg-arrow { fill: var(--line-strong); }
+  .dg-arrow-accent { fill: var(--accent); }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; align-items: start; }
+    .cards, .module-grid, .split { grid-template-columns: 1fr; }
+    .figure { padding: 14px 14px 10px; }
+  }
+  @media (max-width: 420px) {
+    .facts { grid-template-columns: 1fr; }
+    body { font-size: 14.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+  }
+</style>
+
+<div class="page">
+  <header class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Architecture note · flowagent × ecs/yaml_app</p>
+      <h1>FlowAgent 双引擎架构</h1>
+      <p class="hero-lead">
+        一套业务能力，两种流程表达：YAML Flow 与原生 LangGraph StateGraph 并行。
+        两者共享 MySQL、Neo4j 与 GraphRAG。
+      </p>
+    </div>
+    <div class="facts" aria-label="关键数字">
+      <div class="fact"><b>1</b><span>固定 LangGraph 骨架</span></div>
+      <div class="fact"><b>2</b><span>业务运行时：YAML / LangGraph</span></div>
+      <div class="fact"><b>17</b><span>MySQL 业务表</span></div>
+      <div class="fact"><b>7</b><span>Neo4j 电商节点标签</span></div>
+    </div>
+  </header>
+
+  <section class="section" aria-labelledby="runtime">
+    <div class="section-head"><span class="section-num">01</span><h2 id="runtime">一次请求的运行时路径</h2></div>
+    <p class="lead">
+      flowagent 的骨架是固定的 LangGraph 图；YAML 只是 <code>policy</code> 节点内部解释执行的流程数据。
+      业务接入不改变这张图，只改变 policy 下面加载哪些 Flow 和 Action。
+    </p>
+
+    <figure class="figure">
+      <div class="figure-scroll">
+        <svg class="diagram" viewBox="0 0 960 400" role="img" aria-label="flowagent 消息处理图：understand 到 policy，再到 action、guard 与 response，guard 可回到 policy 继续执行。">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="dg-arrow"></path>
+            </marker>
+            <marker id="ar-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="dg-arrow-accent"></path>
+            </marker>
+          </defs>
+
+          <!-- start -->
+          <circle cx="30" cy="95" r="6" class="dg-arrow-accent"></circle>
+          <text x="30" y="72" text-anchor="middle" class="dg-mono">input</text>
+          <line x1="37" y1="95" x2="68" y2="95" class="dg-line-accent" marker-end="url(#ar-accent)"></line>
+
+          <!-- nodes -->
+          <rect x="70" y="60" width="150" height="70" rx="10" class="dg-box-accent"></rect>
+          <text x="145" y="90" text-anchor="middle" class="dg-label">understand</text>
+          <text x="145" y="109" text-anchor="middle" class="dg-sub">LLM 命令</text>
+
+          <rect x="270" y="60" width="160" height="70" rx="10" class="dg-box"></rect>
+          <text x="350" y="87" text-anchor="middle" class="dg-label">policy</text>
+          <text x="350" y="104" text-anchor="middle" class="dg-sub">FlowPolicy 100</text>
+          <text x="350" y="119" text-anchor="middle" class="dg-sub">SearchPolicy 50</text>
+
+          <rect x="480" y="60" width="150" height="70" rx="10" class="dg-box"></rect>
+          <text x="555" y="90" text-anchor="middle" class="dg-label">action</text>
+          <text x="555" y="109" text-anchor="middle" class="dg-sub">Action.run()</text>
+
+          <rect x="680" y="60" width="140" height="70" rx="10" class="dg-box"></rect>
+          <text x="750" y="90" text-anchor="middle" class="dg-label">guard</text>
+          <text x="750" y="109" text-anchor="middle" class="dg-sub">max_actions</text>
+
+          <rect x="480" y="270" width="150" height="70" rx="10" class="dg-box"></rect>
+          <text x="555" y="300" text-anchor="middle" class="dg-label">response</text>
+          <text x="555" y="319" text-anchor="middle" class="dg-sub">utter / buttons</text>
+
+          <!-- end -->
+          <circle cx="900" cy="305" r="6" class="dg-arrow"></circle>
+          <text x="900" y="282" text-anchor="middle" class="dg-mono">end</text>
+
+          <!-- main edges -->
+          <line x1="220" y1="95" x2="268" y2="95" class="dg-line" marker-end="url(#ar)"></line>
+          <text x="244" y="85" text-anchor="middle" class="dg-note">命令</text>
+
+          <line x1="430" y1="95" x2="478" y2="95" class="dg-line" marker-end="url(#ar)"></line>
+          <text x="454" y="85" text-anchor="middle" class="dg-note">动作</text>
+
+          <line x1="630" y1="95" x2="678" y2="95" class="dg-line" marker-end="url(#ar)"></line>
+          <text x="654" y="85" text-anchor="middle" class="dg-note">结果</text>
+
+          <!-- guard back to policy -->
+          <path d="M750 60 C750 22 350 22 350 60" class="dg-line" marker-end="url(#ar)"></path>
+          <text x="550" y="15" text-anchor="middle" class="dg-note">继续执行下一动作</text>
+
+          <!-- guard to response -->
+          <path d="M750 130 C750 210 630 210 630 268" class="dg-line" marker-end="url(#ar)"></path>
+          <text x="762" y="190" text-anchor="start" class="dg-note">本轮结束</text>
+
+          <!-- policy to response (no action) -->
+          <path d="M350 130 L350 232 L478 305" class="dg-line dg-dash" marker-end="url(#ar)"></path>
+          <text x="364" y="245" text-anchor="start" class="dg-note">无动作可执行</text>
+
+          <!-- response to end -->
+          <line x1="630" y1="305" x2="892" y2="305" class="dg-line" marker-end="url(#ar)"></line>
+          <text x="760" y="296" text-anchor="middle" class="dg-note">回复用户</text>
+
+          <!-- legend -->
+          <line x1="690" y1="368" x2="730" y2="368" class="dg-line"></line>
+          <text x="738" y="372" class="dg-note">主路径</text>
+          <line x1="800" y1="368" x2="840" y2="368" class="dg-line dg-dash"></line>
+          <text x="848" y="372" class="dg-note">分支 / 兜底</text>
+        </svg>
+      </div>
+      <figcaption>
+        固定 LangGraph 骨架：understand → policy → action ⇄ guard → response。YAML Flow 在 policy 内部被执行，不改变这张图。
+      </figcaption>
+    </figure>
+
+    <div class="cards">
+      <div class="card">
+        <span class="tag">guardrail</span>
+        <h3>LLM 只输出命令</h3>
+        <p>LLMCommandGenerator 把用户话转成有限命令：<code>start flow</code>、<code>set slot</code>、<code>knowledge_answer</code>、<code>chitchat</code>、<code>human_handoff</code>。路由和下一步由代码决定。</p>
+      </div>
+      <div class="card">
+        <span class="tag">priority</span>
+        <h3>Flow 优先，检索兜底</h3>
+        <p>PolicyEnsemble 按优先级执行：FlowPolicy（100）有活动 Flow 时接管；没有 Flow 时 EnterpriseSearchPolicy（50）走 GraphRAG。</p>
+      </div>
+      <div class="card">
+        <span class="tag">bypass</span>
+        <h3>按钮不经过 LLM</h3>
+        <p>点击按钮返回 <code>/SetSlots(order_id=...)</code>，understand 节点直接解析并写入槽位，跳过模型调用。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="layers">
+    <div class="section-head"><span class="section-num">02</span><h2 id="layers">业务分层：从入口到数据</h2></div>
+    <p class="lead">
+      同一张表同时读业务和技术：左边是用户感知的能力，右边是代码里的落点。
+      YAML 版新增一条业务流程，通常只动两处：<code>flows/*.yml</code> 声明步骤，<code>actions/*.py</code> 实现后端动作。
+    </p>
+
+    <div class="table-scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th>层</th><th>业务能力</th><th>代码落点</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="layer-name">L1 接入</td>
+            <td><div class="pills"><span class="pill">Console</span><span class="pill">REST</span><span class="pill">Socket.IO</span><span class="pill">Inspect UI</span></div></td>
+            <td><code>flowagent/channels</code><br><code>flowagent/api</code></td>
+          </tr>
+          <tr>
+            <td class="layer-name">L2 理解</td>
+            <td><div class="pills"><span class="pill">LLMCommandGenerator</span><span class="pill">CommandParser</span><span class="pill">Domain / Slots</span></div></td>
+            <td><code>flowagent/dialogue_understanding/generator</code><br><code>flowagent/core/domain.py</code></td>
+          </tr>
+          <tr>
+            <td class="layer-name">L3 编排</td>
+            <td><div class="pills"><span class="pill">PolicyEnsemble</span><span class="pill accent">FlowPolicy 100</span><span class="pill">EnterpriseSearch 50</span></div></td>
+            <td><code>flowagent/policies</code></td>
+          </tr>
+          <tr>
+            <td class="layer-name">L4 业务</td>
+            <td><div class="pills"><span class="pill">订单</span><span class="pill">物流</span><span class="pill">售后</span><span class="pill">商品知识问答</span></div></td>
+            <td><code>ecs/yaml_app/flows</code><br><code>ecs/yaml_app/actions</code><br><code>ecs/yaml_app/adapters</code></td>
+          </tr>
+          <tr>
+            <td class="layer-name">L5 数据</td>
+            <td><div class="pills"><span class="pill">MySQL ecs</span><span class="pill">Neo4j</span><span class="pill">Agnes AI</span><span class="pill">bge-base-zh</span></div></td>
+            <td><code>data/</code><br><code>models/</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="note">
+      订单、物流、售后三条 Flow 分别声明在 <code>order.yml</code>、<code>logistics.yml</code>、<code>postsale.yml</code>；
+      槽位、话术与 Action 声明在 <code>domain/*.yml</code>。Action 是 YAML 版与 flowagent 的适配触点；业务逻辑在 <code>ecs/core/services</code>。
+    </p>
+  </section>
+
+  <section class="section" aria-labelledby="deps">
+    <div class="section-head"><span class="section-num">03</span><h2 id="deps">代码依赖：A2 之后谁还依赖 flowagent</h2></div>
+    <p class="lead">
+      A2 不会把 flowagent 从 YAML 版里拿掉，也不会要求改引擎；它只是把业务逻辑从 Action 里抽走，
+      让 YAML 版和 LangGraph 版共享同一套纯业务服务。
+      <strong>ecs/core 是电商业务专属，不是通用库</strong>：它不进 flowagent，也不建议塞进 ecs/langgraph_app
+      让 YAML 版反向依赖；放在顶层是为了让两个运行时都不拥有它。
+    </p>
+
+    <div class="table-scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th>模块</th><th>角色</th><th>依赖 flowagent？</th><th>A2 之后</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>flowagent</strong></td>
+            <td>引擎与运行时</td>
+            <td class="no">—</td>
+            <td>不改</td>
+          </tr>
+          <tr>
+            <td><strong>ecs/core</strong><span class="pill accent" style="margin-left:8px">新增</span></td>
+            <td>电商业务核心：DB 模型、纯服务、GraphRAG 与模型 fallback</td>
+            <td class="no">否</td>
+            <td>零 flowagent 依赖</td>
+          </tr>
+          <tr>
+            <td><strong>ecs/yaml_app</strong>（YAML）</td>
+            <td>YAML 流程声明 + 薄 Action 适配器</td>
+            <td class="yes">是，运行时必须</td>
+            <td>依赖面缩到 Action 基类 + YAML 解释器</td>
+          </tr>
+          <tr>
+            <td><strong>ecs/yaml_app/adapters</strong></td>
+            <td>flowagent 适配器（包装 ecs/core.rag）</td>
+            <td class="yes">是：InformationRetrieval 基类</td>
+            <td>只保留适配层，实现已下沉</td>
+          </tr>
+          <tr>
+            <td><strong>ecs/langgraph_app</strong><span class="pill accent" style="margin-left:8px">新增</span></td>
+            <td>LangGraph StateGraph 并行实现</td>
+            <td class="no">可选 / 否</td>
+            <td>可直接调 ecs/core，不经过 flowagent</td>
+          </tr>
+          <tr>
+            <td><strong>data / models</strong></td>
+            <td>SQL、Neo4j dump、本地嵌入模型</td>
+            <td class="no">否</td>
+            <td>两个运行时共享</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <pre><span class="dim"># 现在</span>
+flowagent  ←  ecs/yaml_app(actions + flows)        <span class="dim"># 业务逻辑住在 Action 里</span>
+
+<span class="dim"># A2 之后</span>
+flowagent  ←  ecs/yaml_app(thin actions + flows)   <span class="dim"># 只留适配器与声明</span>
+ecs/core ←  ecs/yaml_app  +  ecs/langgraph_app         <span class="dim"># 纯业务服务，两边共享</span>
+ecs/langgraph_app →  flowagent                        <span class="dim"># 可选：只复用 LLM/Retriever 基建</span></pre>
+
+    <div class="callout">
+      <p><strong>结论：</strong>YAML 版仍然依赖 flowagent，而且这是设计使然——flowagent 就是它的运行时。</p>
+      <p>A2 改变的是业务代码的位置：纯服务搬到 <code>ecs/core</code> 后不再知道 flowagent 的存在；LangGraph 版可以做到完全不依赖 flowagent。</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="vector">
+    <div class="section-head"><span class="section-num">04</span><h2 id="vector">向量库在哪里：Neo4j 内部，而不是独立向量数据库</h2></div>
+    <p class="lead">
+      这个项目确实用了向量检索，但没有引入 FAISS、Milvus、Chroma 之类的独立向量库。
+      向量和全文索引都放在 Neo4j 里，由 <code>neo4j-graphrag</code> 的 HybridRetriever 同时查询。
+    </p>
+
+    <div class="split">
+      <div class="data-card">
+        <span class="kicker">MySQL · ecs</span>
+        <h3>结构化业务数据</h3>
+        <ul>
+          <li>17 张表：订单、明细、物流、售后、收货地址、状态字典</li>
+          <li>Action 通过 SQLAlchemy 直接读写</li>
+          <li>当前种子数据没有订单流水，由 <code>scripts/seed_data.py</code> 生成</li>
+        </ul>
+      </div>
+      <div class="data-card">
+        <span class="kicker">Neo4j · GraphRAG</span>
+        <h3>商品知识图谱 + 检索索引</h3>
+        <ul>
+          <li>7 类电商节点：Category1/2/3、Trademark、SPU、SKU、Attr，外加 User</li>
+          <li><code>bge-base-zh-v1.5</code> 生成 768 维向量，cosine 相似度</li>
+          <li>jieba 分词生成 fulltext，向量 + 全文混合召回</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pipeline" aria-label="GraphRAG 检索链路">
+      <div class="step"><b>用户问题</b><span>自然语言</span></div>
+      <span class="arrow-x">→</span>
+      <div class="step"><b>标签路由</b><span>Agnes 3.0 Flash 识别节点类型与实体</span></div>
+      <span class="arrow-x">→</span>
+      <div class="step"><b>HybridRetriever</b><span>向量索引 + 全文索引</span></div>
+      <span class="arrow-x">→</span>
+      <div class="step"><b>Cypher</b><span>Agnes 3.0 Flash 生成 / 校验 / 校正</span></div>
+      <span class="arrow-x">→</span>
+      <div class="step"><b>Neo4j</b><span>执行查询并返回结果</span></div>
+    </div>
+
+    <div class="callout warn">
+      <p><strong>dump 文件本身不含索引。</strong>解压后 <code>embedding</code> 和 <code>fulltext</code> 属性都是 0 命中，加载后必须先跑 <code>scripts/build_indexes.py</code>（本机 <code>ecs_neo4j</code> 已执行），否则 HybridRetriever 找不到 <code>sku_vector</code> / <code>sku_fulltext</code>。</p>
+      <p>另外这份 dump 不是纯电商库：里面混有医疗图谱和电影图谱的标签/文本，建索引前建议先清理非电商标签节点。</p>
+    </div>
+
+    <p class="note">
+      flowagent 配置里的 <code>faiss</code> 只是预留默认值；本项目在 <code>config.yml</code> 里用
+      <code>adapters.graph_rag.GraphRAG</code> 覆盖了 vector_store，所以实际走 Neo4j。
+    </p>
+  </section>
+
+  <section class="section" aria-labelledby="modules">
+    <div class="section-head"><span class="section-num">05</span><h2 id="modules">代码模块地图</h2></div>
+    <p class="lead">
+      flowagent 保持通用，ecs/core 承载电商业务，两个运行时只负责流程表达。每个目录只做一件事。
+    </p>
+
+    <div class="module-grid">
+      <div class="module">
+        <span class="path">flowagent/agent/</span>
+        <h3>对话代理与消息图</h3>
+        <p>组装 Domain、Flows、Policy 和命令生成器；提供 Action 基类与内置动作；构建 understand → policy → action → guard → response 的 LangGraph 图。</p>
+        <p class="files">agent.py · message_processor.py · actions.py · graph/</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/dialogue_understanding/</span>
+        <h3>命令理解与 Flow 执行</h3>
+        <p>LLMCommandGenerator 生成命令；CommandParser 解析命令；FlowExecutor 解释 YAML 步骤；对话栈管理嵌套 Flow 与槽位收集。</p>
+        <p class="files">generator/ · flow/ · processor/ · stack/ · commands/</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/policies/</span>
+        <h3>对话策略编排</h3>
+        <p>FlowPolicy 优先执行活动流程；EnterpriseSearchPolicy 负责知识问答兜底；PolicyEnsemble 按优先级调度。</p>
+        <p class="files">flow_policy.py · enterprise_search_policy.py · policy_ensemble.py</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/core/</span>
+        <h3>对话状态与领域模型</h3>
+        <p>Tracker 保存槽位、历史与 Flow 栈；Domain 加载 slots / responses / actions；Store 负责会话持久化。</p>
+        <p class="files">tracker.py · domain.py · slots.py · stores/</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/retrieval/</span>
+        <h3>检索抽象</h3>
+        <p>定义 InformationRetrieval 与 SearchResult；提供 embedder 与 Flow 检索器，供 EnterpriseSearchPolicy 调用。</p>
+        <p class="files">base_retriever.py · embedder.py · flow_retriever.py</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/api/ + channels/</span>
+        <h3>对外接入</h3>
+        <p>FastAPI server、REST / SocketIO / Console 通道，以及 inspect 调试页。</p>
+        <p class="files">api/server.py · channels/ · api/templates/inspect.html</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/cli/ + shared/</span>
+        <h3>工程化入口与公共设施</h3>
+        <p>init / train / run / shell / inspect / export 命令；配置、YAML 加载、异常与 LLM 客户端。</p>
+        <p class="files">cli/ · shared/config.py · shared/llm/</p>
+      </div>
+      <div class="module">
+        <span class="path">flowagent/nlg/ + training/</span>
+        <h3>可选增强</h3>
+        <p>模板 NLG 与响应改写；训练、微调数据生成与模型存储。本 Demo 默认关闭。</p>
+        <p class="files">nlg/ · training/</p>
+      </div>
+      <div class="module">
+        <span class="path">ecs/core/ &nbsp;<span class="pill accent">新增</span></span>
+        <h3>电商业务核心</h3>
+        <p>MySQL 模型与会话、订单 / 物流 / 售后纯服务、GraphRAG。两个运行时共享，零 flowagent 依赖；<code>ecs/yaml_app/adapters</code> 只保留 flowagent 适配器。</p>
+        <p class="files">db.py · orm.py · services/ · rag/ · llm.py</p>
+      </div>
+      <div class="module">
+        <span class="path">ecs/yaml_app/ &nbsp;<span class="pill">YAML</span></span>
+        <h3>YAML 业务应用</h3>
+        <p>config / endpoints、domain 槽位与话术、flows 流程声明、Action 适配器、flowagent GraphRAG 适配器。</p>
+        <p class="files">config.yml · endpoints.yml · domain/ · flows/ · actions/ · adapters/</p>
+      </div>
+      <div class="module">
+        <span class="path">ecs/langgraph_app/ &nbsp;<span class="pill accent">新增</span></span>
+        <h3>LangGraph 并行应用</h3>
+        <p>基于 LangGraph 1.x：State、supervisor、订单 / 物流 / 售后 / 知识问答子图（已实现）。独立入口，不经过 flowagent。</p>
+        <p class="files">state.py · llm.py · graphs/ · nodes/ · app.py</p>
+      </div>
+      <div class="module">
+        <span class="path">ecs/scripts/ + ecs/tests/</span>
+        <h3>业务脚本与对比测试</h3>
+        <p>造数、建 Neo4j 索引、导出 ORM；以及 YAML 版与 LangGraph 版的行为对比脚本。</p>
+        <p class="files">seed_data.py · build_indexes.py · export_models.py · compare_versions.py</p>
+      </div>
+      <div class="module">
+        <span class="path">data/</span>
+        <h3>数据资产</h3>
+        <p>MySQL 建表与种子数据、Neo4j 图谱 dump 及导入说明。</p>
+        <p class="files">sql/ecs.sql · neo4j/neo4j.dump</p>
+      </div>
+    </div>
+
+    <p class="note">
+      模型链：Agnes 3.0 Flash → Agnes 2.5 Flash → Qwen3-8B。flowagent 命令生成、GraphRAG 和 LangGraph supervisor 都启用了自动 fallback。
+    </p>
+
+    <div class="callout">
+      <p><strong>依赖方向：</strong><code>ecs/yaml_app</code> 与 <code>ecs/langgraph_app</code> 都向下依赖 <code>ecs/core</code>；<code>ecs/core</code> 不依赖任何运行时；<code>flowagent</code> 不依赖业务。</p>
+      <p><code>ecs/langgraph_app</code> 不是 flowagent 的子 agent，而是与 <code>ecs/yaml_app</code> 平级的另一个运行时。</p>
+    </div>
+  </section>
+
+  <footer>
+    <span>基线：<code>flowagent/</code> · <code>ecs/yaml_app/</code> · <code>data/</code></span>
+    <span>已新增：<code>ecs/core/</code> · <code>ecs/langgraph_app/</code></span>
+  </footer>
+</div>
