@@ -29,8 +29,8 @@ class FlowAgentCLI(click.Group):
         """格式化帮助信息。"""
         formatter.write_paragraph()
         formatter.write_text(
-            "FlowAgent AI - 教学版对话系统 CLI\n"
-            "LLM驱动的对话系统，用于学习和教学。"
+            "FlowAgent AI - 对话系统 CLI\n"
+            "LLM 驱动的对话系统命令行工具。"
         )
         formatter.write_paragraph()
         super().format_help(ctx, formatter)
@@ -73,7 +73,7 @@ def print_version(ctx: click.Context, param: click.Parameter, value: bool) -> No
 def cli(ctx: click.Context, verbose: bool, debug: bool) -> None:
     """FlowAgent AI 命令行工具
     
-    LLM驱动的教学版对话系统。
+    LLM 驱动的对话系统。
     使用 'flowagent <command> --help' 查看各命令的详细帮助。
     """
     # 确保ctx.obj存在

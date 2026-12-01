@@ -99,7 +99,7 @@ class FlowAgentServer:
         """创建FastAPI应用。"""
         app = FastAPI(
             title="FlowAgent AI",
-            description="教学版对话系统API",
+            description="对话系统 API",
             version="0.1.0",
             docs_url="/docs",
             redoc_url="/redoc",

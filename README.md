@@ -1,6 +1,6 @@
 # ECS Flow Agent
 
-电商客服 Demo：`flowagent` 是通用对话引擎，业务代码统一放在 `ecs/`。
+电商客服项目：`flowagent` 是通用对话引擎，业务代码统一放在 `ecs/`。
 
 ## 目录结构
 

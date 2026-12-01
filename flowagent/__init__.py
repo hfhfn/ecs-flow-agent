@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-flowagent - 教学版对话系统
+flowagent - LLM 驱动的对话系统框架
 
-基于LLM驱动的对话架构的精简教学版对话系统。
-本项目适合教学和理解对话系统核心原理。
+基于 LLM 的对话系统实现，支持声明式 Flow 与 LangGraph 双运行时。
 
 核心模块：
 - agent: 对话代理，基于LangGraph实现图式消息处理流程

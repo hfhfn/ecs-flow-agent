@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LangGraph 业务子图演示入口。
+"""LangGraph 业务子图运行入口。
 
 用法：
     python -m ecs.langgraph_app.app --flow order --user-id 1002
@@ -92,7 +92,7 @@ def _answer_interrupt(payload: dict, presets: dict) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="LangGraph 业务子图演示")
+    parser = argparse.ArgumentParser(description="LangGraph 业务子图")
     parser.add_argument(
         "--flow",
         choices=list(FLOW_BUILDERS),

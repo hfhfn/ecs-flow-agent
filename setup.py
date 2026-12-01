@@ -15,7 +15,7 @@ setup.py 是 Python 包的"安装说明书"，它告诉 pip：
 为什么 setup.py 要放在这个位置？
 ================================================================================
 目录结构：
-    llm_customer_service_B/          <-- 项目根目录
+    ecs-flow-agent/                  <-- 项目根目录
     ├── setup.py                     <-- setup.py 放在这里！
     ├── requirements.txt     <-- 依赖列表也放在这里
     ├── flowagent/                  <-- 要安装的 Python 包
@@ -24,7 +24,7 @@ setup.py 是 Python 包的"安装说明书"，它告诉 pip：
     │   ├── core/
     │   └── ...
     ├── reference/                    <-- 参考代码（不会被安装）
-    └── ecs/yaml_app/                    <-- 示例项目（不会被安装）
+    └── ecs/yaml_app/                    <-- 业务应用项目（不会被安装）
 
 关键原则：setup.py 必须放在"要安装的包"的父目录！
 - flowagent/ 是我们要安装的包（里面有 __init__.py）
@@ -213,17 +213,8 @@ setup(
     # ------------------------------------------------------------------------
     # find_packages() 会自动扫描目录，找到所有包含 __init__.py 的目录
     # 
-    # include: 只包含这些包（flowagent 和它的所有子包）
-    # exclude: 排除这些目录（测试、文档、参考代码等）
-    #
-    # 为什么要排除 reference 和 ecs/yaml_app？
-    # - reference/ 是参考源码，不是我们要发布的代码
-    # - ecs/yaml_app/ 是示例项目，用户需要单独创建自己的项目
-    packages=find_packages(
-        include=["flowagent", "flowagent.*"],
-        exclude=["tests", "tests.*", "docs", "docs.*", 
-                 "reference", "reference.*", "ecs/yaml_app", "ecs/yaml_app.*"],
-    ),
+    # include: 只包含 flowagent 及其子包；ecs/ 是业务应用，不属于发行包。
+    packages=find_packages(include=["flowagent", "flowagent.*"]),
     
     # ------------------------------------------------------------------------
     # 非 Python 文件
