@@ -73,24 +73,33 @@
           <span class="agent-avatar">客</span>
           <span>
             <b>云选客服</b>
-            <small><i class="online-dot"></i> 在线 · YAML Flow</small>
+            <small><i class="online-dot"></i> 在线 · <span id="runtimeLabel">YAML Flow</span></small>
           </span>
         </div>
-        <label class="user-select">
-          <span>用户</span>
-          <select id="userIdSelect" aria-label="当前用户">
-            <option value="1001">1001</option>
-            <option value="1002">1002</option>
-            <option value="1003">1003</option>
-            <option value="1004">1004</option>
-            <option value="1005">1005</option>
-            <option value="1006">1006</option>
-            <option value="1007">1007</option>
-            <option value="1008">1008</option>
-            <option value="1009">1009</option>
-            <option value="1010">1010</option>
-          </select>
-        </label>
+        <div class="chat-controls">
+          <label class="runtime-select">
+            <span>运行时</span>
+            <select id="runtimeSelect" aria-label="运行时">
+              <option value="yaml">YAML Flow</option>
+              <option value="langgraph">LangGraph</option>
+            </select>
+          </label>
+          <label class="user-select">
+            <span>用户</span>
+            <select id="userIdSelect" aria-label="当前用户">
+              <option value="1001">1001</option>
+              <option value="1002">1002</option>
+              <option value="1003">1003</option>
+              <option value="1004">1004</option>
+              <option value="1005">1005</option>
+              <option value="1006">1006</option>
+              <option value="1007">1007</option>
+              <option value="1008">1008</option>
+              <option value="1009">1009</option>
+              <option value="1010">1010</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <div class="messages" id="messageList" role="log" aria-live="polite"></div>
@@ -116,7 +125,7 @@
         <div class="rail-eyebrow">当前会话</div>
         <div class="session-row"><span>用户 ID</span><b id="railUserId">1001</b></div>
         <div class="session-row"><span>会话</span><code id="railSession">—</code></div>
-        <div class="session-row"><span>运行时</span><b>YAML Flow</b></div>
+        <div class="session-row"><span>运行时</span><b id="railRuntime">YAML Flow</b></div>
         <button class="rail-reset" id="railResetBtn" type="button">开始新会话</button>
       </div>
 
@@ -149,7 +158,7 @@
       </div>
       <label class="field">
         <span>API 地址</span>
-        <input id="apiBaseInput" type="url" placeholder="留空表示同源，例如 http://127.0.0.1:8080">
+        <input id="apiBaseInput" type="url" placeholder="留空表示同源，例如 http://127.0.0.1:8090">
         <small>同源打开时留空即可；独立静态服务器可填写后端地址。</small>
       </label>
       <div class="settings-actions">

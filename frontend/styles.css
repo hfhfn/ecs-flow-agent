@@ -247,8 +247,9 @@ svg { display: block; }
 .chat-title b { display: block; font-size: 14px; }
 .chat-title small { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
 .online-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); display: inline-block; }
-.user-select { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
-.user-select select {
+.chat-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.runtime-select, .user-select { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
+.runtime-select select, .user-select select {
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink);
@@ -501,11 +502,18 @@ svg { display: block; }
   .quick-bar { display: flex; }
   .chat-panel { border-radius: 14px; }
   .chat-header { padding: 10px 12px; }
+  .chat-controls { gap: 8px; }
+  .chat-controls .runtime-select span, .chat-controls .user-select span { display: none; }
   .messages { padding: 16px 12px 8px; }
   .message-body { max-width: 86%; }
   .reply-options.cards { grid-template-columns: minmax(0, 1fr); }
   .composer { padding: 10px 10px 4px; }
   .composer-hint { padding: 0 12px 8px; }
+}
+@media (max-width: 560px) {
+  .chat-header { flex-wrap: wrap; }
+  .chat-controls { width: 100%; justify-content: space-between; }
+  .chat-title small { font-size: 10px; }
 }
 @media (max-width: 420px) {
   body { font-size: 13.5px; }

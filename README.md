@@ -47,7 +47,7 @@ python ecs/scripts/build_indexes.py
 
 # 3. 启动电商客服前端（同源 API + 静态页）
 python -m ecs.web_app.server
-# 浏览器打开 http://127.0.0.1:8080
+# 浏览器打开 http://127.0.0.1:8090
 
 # 4. 或者只启动 YAML 版 API
 flowagent run --model ecs/yaml_app
@@ -59,7 +59,7 @@ python -m ecs.langgraph_app.app --query "有哪些手机商品" --user-id 1002
 python ecs/tests/compare_versions.py
 ```
 
-前端默认使用 YAML Agent；支持订单/物流/售后/商品快捷入口、订单按钮卡片、用户切换（1001-1010）、会话保存和 API 地址配置。
+前端支持 **YAML Flow / LangGraph 运行时切换**（默认 YAML Flow），包含订单/物流/售后/商品快捷入口、订单按钮卡片、用户切换（1001-1010）、会话保存和 API 地址配置。默认端口 `8090`。
 
 ## 模型
 

@@ -6,9 +6,11 @@
     messages: 'ecsflow.messages',
     api: 'ecsflow.api',
     user: 'ecsflow.user',
+    runtime: 'ecsflow.runtime',
   };
   const MAX_MESSAGES = 120;
-  const FILE_DEFAULT_API = 'http://127.0.0.1:8080';
+  const FILE_DEFAULT_API = 'http://127.0.0.1:8090';
+  const RUNTIME_LABELS = { yaml: 'YAML Flow', langgraph: 'LangGraph' };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -43,6 +45,7 @@
     messages: readMessages(),
     apiBase: readStorage(STORAGE.api) ?? (location.protocol === 'file:' ? FILE_DEFAULT_API : ''),
     userId: readStorage(STORAGE.user) || '1001',
+    runtime: readStorage(STORAGE.runtime) === 'langgraph' ? 'langgraph' : 'yaml',
     busy: false,
   };
 
@@ -56,6 +59,9 @@
     userIdSelect: $('#userIdSelect'),
     railUserId: $('#railUserId'),
     railSession: $('#railSession'),
+    railRuntime: $('#railRuntime'),
+    runtimeSelect: $('#runtimeSelect'),
+    runtimeLabel: $('#runtimeLabel'),
     resetBtn: $('#resetBtn'),
     railResetBtn: $('#railResetBtn'),
     settingsBtn: $('#settingsBtn'),
@@ -79,6 +85,8 @@
     state.busy = busy;
     els.messageInput.disabled = busy;
     els.sendBtn.disabled = busy;
+    els.runtimeSelect.disabled = busy;
+    els.userIdSelect.disabled = busy;
     $$('.reply-option, .service-card, .quick-bar button, .ask-link').forEach((button) => {
       button.disabled = busy;
     });
@@ -254,6 +262,7 @@
           sender: state.sessionId,
           message: payload || text,
           user_id: state.userId,
+          runtime: state.runtime,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -298,12 +307,16 @@
   }
 
   function updateRail() {
+    const label = RUNTIME_LABELS[state.runtime] || RUNTIME_LABELS.yaml;
     els.userIdSelect.value = state.userId;
     els.railUserId.textContent = state.userId;
     els.railSession.textContent = state.sessionId.slice(0, 8);
+    els.runtimeSelect.value = state.runtime;
+    els.runtimeLabel.textContent = label;
+    els.railRuntime.textContent = label;
   }
 
-  function resetConversation() {
+  function resetConversation(notice = '') {
     const oldSession = state.sessionId;
     fetch(api(`/api/reset/${encodeURIComponent(oldSession)}`), { method: 'POST' }).catch(() => {});
     state.sessionId = newSessionId();
@@ -313,6 +326,7 @@
     els.messageList.replaceChildren();
     updateRail();
     showWelcome();
+    if (notice) appendMessage({ role: 'system', text: notice });
     checkHealth();
   }
 
@@ -329,7 +343,10 @@
       const response = await fetch(api('/api/health'), { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      setStatus(Boolean(data.agent_ready), data.agent_ready ? '在线' : '加载中');
+      const ready = state.runtime === 'langgraph'
+        ? Boolean(data.langgraph_ready)
+        : Boolean(data.agent_ready);
+      setStatus(ready, ready ? '在线' : '加载中');
     } catch {
       setStatus(false, '离线');
     }
@@ -367,8 +384,16 @@
     appendMessage({ role: 'system', text: `已切换到用户 ${state.userId}` });
   });
 
-  els.resetBtn.addEventListener('click', resetConversation);
-  els.railResetBtn.addEventListener('click', resetConversation);
+  els.runtimeSelect.addEventListener('change', () => {
+    const next = els.runtimeSelect.value === 'langgraph' ? 'langgraph' : 'yaml';
+    if (next === state.runtime) return;
+    state.runtime = next;
+    writeStorage(STORAGE.runtime, state.runtime);
+    resetConversation(`已切换到 ${RUNTIME_LABELS[state.runtime]}，开始新会话`);
+  });
+
+  els.resetBtn.addEventListener('click', () => resetConversation());
+  els.railResetBtn.addEventListener('click', () => resetConversation());
   els.settingsBtn.addEventListener('click', openSettings);
 
   els.settingsForm.addEventListener('submit', (event) => {
