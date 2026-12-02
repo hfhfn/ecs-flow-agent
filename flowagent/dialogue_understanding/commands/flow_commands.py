@@ -86,8 +86,40 @@ class StartFlowCommand(Command):
                 return []
         
         # 启动Flow
+        old_flow_id = tracker.active_flow
+        if old_flow_id:
+            if old_flow_id == self.flow:
+                # 已经在该 Flow 中，保持当前步骤，避免重复压栈
+                return [{
+                    "event": "flow_already_active",
+                    "flow_id": self.flow,
+                    "timestamp": None,
+                }]
+
+            # 用户切换到另一个 Flow：结束当前 Flow，并重置其作用域内的槽位
+            old_flow = None
+            if flows is not None:
+                for flow in flows:
+                    if getattr(flow, "id", None) == old_flow_id:
+                        old_flow = flow
+                        break
+            tracker.end_flow()
+            if old_flow is not None:
+                from flowagent.dialogue_understanding.flow.flow import StepType
+
+                persisted = set(getattr(old_flow, "persisted_slots", []) or [])
+                for step in getattr(old_flow, "steps", []):
+                    if (
+                        getattr(step, "step_type", None) == StepType.COLLECT
+                        and step.collect
+                        and getattr(step, "reset_after_flow_ends", True)
+                        and step.collect not in persisted
+                        and step.collect in tracker.slots
+                    ):
+                        tracker.slots[step.collect].reset()
+
         tracker.start_flow(self.flow)
-        
+
         return [{
             "event": "flow_started",
             "flow_id": self.flow,

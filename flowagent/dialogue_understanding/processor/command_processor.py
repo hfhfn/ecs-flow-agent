@@ -364,7 +364,14 @@ class CommandProcessor:
             return commands
         
         logger.debug(f"[force_slot_filling] 当前正在收集槽位: {slot_to_collect}")
-        
+
+        # 如果本轮用户实际上回答了当前槽位，则优先填充槽位，忽略切换流程；
+        # 如果用户没有回答当前槽位，而是明确表达了其他业务意图，则允许启动新流程。
+        has_slot_answer = any(
+            isinstance(command, SetSlotCommand) and command.name == slot_to_collect
+            for command in commands
+        )
+
         filtered = []
         for command in commands:
             if isinstance(command, SetSlotCommand):
@@ -377,10 +384,15 @@ class CommandProcessor:
                         f"当前正在收集: {slot_to_collect}"
                     )
             elif isinstance(command, StartFlowCommand):
-                # collect 步骤中禁止启动新流程（防止 LLM 误判用户意图）
-                logger.warning(
-                    f"[force_slot_filling] 忽略 collect 步骤中的 StartFlowCommand: {command.flow}"
-                )
+                if has_slot_answer:
+                    logger.warning(
+                        f"[force_slot_filling] 用户已回答当前槽位，忽略 StartFlowCommand: {command.flow}"
+                    )
+                else:
+                    filtered.append(command)
+                    logger.info(
+                        f"[force_slot_filling] 用户未回答当前槽位，允许切换流程: {command.flow}"
+                    )
             else:
                 # 保留其他命令（如 CancelFlowCommand、ChitChatAnswerCommand 等）
                 filtered.append(command)

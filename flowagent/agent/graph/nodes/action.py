@@ -19,6 +19,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _slot_prompt(domain: Any, slot_name: str) -> str:
+    """当 collect 步骤缺少对应 utter/action 时，生成兜底提问。"""
+    description = ""
+    slots = getattr(domain, "slots", None) if domain is not None else None
+    slot = slots.get(slot_name) if slots else None
+    if slot is not None:
+        description = getattr(slot, "description", "") or ""
+    return f"请提供{description or slot_name}。"
+
+
 async def action_node(state: "MessageProcessingState") -> Dict[str, Any]:
     """动作节点：执行预测的动作。
     
@@ -58,12 +68,21 @@ async def action_node(state: "MessageProcessingState") -> Dict[str, Any]:
     try:
         # 查找动作
         action = get_action(action_name)
-        
+
         if action is None:
             logger.warning(f"动作未找到: {action_name}")
+            result = ActionResult(success=False)
+            prediction_metadata = current_prediction.metadata or {}
+            slot_name = prediction_metadata.get("slot_to_collect")
+            if slot_name:
+                result.add_response(_slot_prompt(domain, slot_name))
+            else:
+                result.add_response("抱歉，系统暂时无法完成该操作，请稍后重试。")
             return {
-                "current_action_result": ActionResult(success=False),
+                "current_action_result": result,
+                "final_responses": final_responses + result.responses,
                 "action_count": action_count + 1,
+                "is_finished": True,
                 "node_history": state.get("node_history", []) + ["action"],
             }
         
@@ -100,7 +119,16 @@ async def action_node(state: "MessageProcessingState") -> Dict[str, Any]:
             if fallback_action:
                 result = await fallback_action.run(tracker, domain, **kwargs)
                 action_name = fallback_action_name  # 更新动作名以便后续记录
-        
+
+        # 兜底：collect 步骤找不到任何询问模板/动作时，不要让用户收到空响应
+        if not result.responses:
+            slot_name = prediction_metadata.get("slot_to_collect")
+            if slot_name:
+                logger.warning(
+                    f"[action_node] {action_name} 无响应，使用兜底提问: {slot_name}"
+                )
+                result.add_response(_slot_prompt(domain, slot_name))
+
         # 累积响应
         for resp in result.responses:
             final_responses.append(resp)
