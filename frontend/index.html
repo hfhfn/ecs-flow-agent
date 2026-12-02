@@ -124,7 +124,11 @@
       <div class="rail-card">
         <div class="rail-eyebrow">当前会话</div>
         <div class="session-row"><span>用户 ID</span><b id="railUserId">1001</b></div>
-        <div class="session-row"><span>会话</span><code id="railSession">—</code></div>
+        <div class="session-row">
+          <span>会话</span>
+          <select id="sessionSelect" class="session-select" aria-label="切换当前用户的会话"></select>
+        </div>
+        <div class="session-row"><span>会话 ID</span><code id="railSession">—</code></div>
         <div class="session-row"><span>运行时</span><b id="railRuntime">YAML Flow</b></div>
         <button class="rail-reset" id="railResetBtn" type="button">开始新会话</button>
       </div>

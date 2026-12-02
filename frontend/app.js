@@ -2,13 +2,16 @@
   'use strict';
 
   const STORAGE = {
-    session: 'ecsflow.session',
-    messages: 'ecsflow.messages',
+    users: 'ecsflow.users.v2',
+    messagesPrefix: 'ecsflow.messages.v2.',
     api: 'ecsflow.api',
     user: 'ecsflow.user',
     runtime: 'ecsflow.runtime',
+    legacySession: 'ecsflow.session',
+    legacyMessages: 'ecsflow.messages',
   };
   const MAX_MESSAGES = 120;
+  const MAX_SESSIONS = 20;
   const FILE_DEFAULT_API = 'http://127.0.0.1:8090';
   const RUNTIME_LABELS = { yaml: 'YAML Flow', langgraph: 'LangGraph' };
 
@@ -21,17 +24,32 @@
   function writeStorage(key, value) {
     try { localStorage.setItem(key, value); } catch { /* ignore */ }
   }
-  function readMessages() {
+  function removeStorage(key) {
+    try { localStorage.removeItem(key); } catch { /* ignore */ }
+  }
+  function readJson(key, fallback) {
     try {
-      const parsed = JSON.parse(readStorage(STORAGE.messages) || '[]');
-      return Array.isArray(parsed) ? parsed : [];
+      const raw = readStorage(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed === null ? fallback : parsed;
     } catch {
-      return [];
+      return fallback;
     }
   }
-  function saveMessages() {
-    const messages = state.messages.slice(-MAX_MESSAGES);
-    writeStorage(STORAGE.messages, JSON.stringify(messages));
+  function writeJson(key, value) {
+    writeStorage(key, JSON.stringify(value));
+  }
+  function messagesKey(sessionId) {
+    return `${STORAGE.messagesPrefix}${sessionId}`;
+  }
+  function readSessionMessages(sessionId) {
+    const messages = readJson(messagesKey(sessionId), []);
+    return Array.isArray(messages) ? messages : [];
+  }
+  function saveSessionMessages(sessionId, messages) {
+    if (!sessionId) return;
+    writeJson(messagesKey(sessionId), messages.slice(-MAX_MESSAGES));
   }
   function newSessionId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -39,15 +57,60 @@
     }
     return `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
+  function makeSession(runtime = state.runtime) {
+    const now = Date.now();
+    return { id: newSessionId(), title: '', createdAt: now, updatedAt: now, runtime };
+  }
+  function readUserStore() {
+    const users = readJson(STORAGE.users, {});
+    return users && typeof users === 'object' && !Array.isArray(users) ? users : {};
+  }
+  function saveUserStore() {
+    writeJson(STORAGE.users, state.users);
+  }
+  function ensureUser(userId) {
+    let entry = state.users[userId];
+    if (!entry || !Array.isArray(entry.sessions) || entry.sessions.length === 0) {
+      const session = makeSession();
+      entry = { activeSessionId: session.id, sessions: [session] };
+      state.users[userId] = entry;
+    } else if (!entry.sessions.some((session) => session.id === entry.activeSessionId)) {
+      entry.activeSessionId = entry.sessions[0].id;
+    }
+    saveUserStore();
+    return entry;
+  }
+  function migrateLegacySession() {
+    if (readStorage(STORAGE.users)) return;
+    const sessionId = readStorage(STORAGE.legacySession);
+    if (!sessionId) return;
+    const messages = readJson(STORAGE.legacyMessages, []);
+    const userId = readStorage(STORAGE.user) || '1001';
+    const now = Date.now();
+    state.users[userId] = {
+      activeSessionId: sessionId,
+      sessions: [{ id: sessionId, title: '', createdAt: now, updatedAt: now, runtime: state.runtime }],
+    };
+    saveSessionMessages(sessionId, Array.isArray(messages) ? messages : []);
+    saveUserStore();
+    removeStorage(STORAGE.legacySession);
+    removeStorage(STORAGE.legacyMessages);
+  }
 
   const state = {
-    sessionId: readStorage(STORAGE.session) || newSessionId(),
-    messages: readMessages(),
-    apiBase: readStorage(STORAGE.api) ?? (location.protocol === 'file:' ? FILE_DEFAULT_API : ''),
+    users: readUserStore(),
     userId: readStorage(STORAGE.user) || '1001',
+    sessionId: '',
+    messages: [],
+    apiBase: readStorage(STORAGE.api) ?? (location.protocol === 'file:' ? FILE_DEFAULT_API : ''),
     runtime: readStorage(STORAGE.runtime) === 'langgraph' ? 'langgraph' : 'yaml',
     busy: false,
   };
+
+  migrateLegacySession();
+  const initialSession = ensureUser(state.userId);
+  state.sessionId = initialSession.activeSessionId;
+  state.messages = readSessionMessages(state.sessionId);
 
   const els = {
     messageList: $('#messageList'),
@@ -59,6 +122,7 @@
     userIdSelect: $('#userIdSelect'),
     railUserId: $('#railUserId'),
     railSession: $('#railSession'),
+    sessionSelect: $('#sessionSelect'),
     railRuntime: $('#railRuntime'),
     runtimeSelect: $('#runtimeSelect'),
     runtimeLabel: $('#runtimeLabel'),
@@ -87,6 +151,7 @@
     els.sendBtn.disabled = busy;
     els.runtimeSelect.disabled = busy;
     els.userIdSelect.disabled = busy;
+    els.sessionSelect.disabled = busy;
     $$('.reply-option, .service-card, .quick-bar button, .ask-link').forEach((button) => {
       button.disabled = busy;
     });
@@ -96,6 +161,16 @@
   function formatTime(ts) {
     const date = new Date(ts || Date.now());
     return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function formatSessionTime(ts) {
+    const date = new Date(ts || Date.now());
+    return date.toLocaleString('zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   function appendRichText(container, text) {
@@ -215,7 +290,7 @@
         image: message.image || null,
         ts: message.ts || Date.now(),
       });
-      saveMessages();
+      saveCurrentSession();
     }
   }
 
@@ -223,6 +298,64 @@
     requestAnimationFrame(() => {
       els.messageList.scrollTop = els.messageList.scrollHeight;
     });
+  }
+
+  function saveCurrentSession() {
+    if (!state.sessionId) return;
+    saveSessionMessages(state.sessionId, state.messages);
+    const session = currentSessionEntry();
+    if (session) {
+      session.updatedAt = Date.now();
+      saveUserStore();
+    }
+  }
+
+  function currentSessionEntry() {
+    const entry = state.users[state.userId];
+    if (!entry || !Array.isArray(entry.sessions)) return null;
+    return entry.sessions.find((session) => session.id === state.sessionId) || null;
+  }
+
+  function updateSessionTitle(text) {
+    const session = currentSessionEntry();
+    if (!session || session.title) return;
+    const title = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+    if (!title) return;
+    session.title = title;
+    session.updatedAt = Date.now();
+    saveUserStore();
+    renderSessionOptions();
+  }
+
+  function sessionLabel(session) {
+    const title = session.title || '新会话';
+    return `${title} · ${formatSessionTime(session.updatedAt || session.createdAt)}`;
+  }
+
+  function renderSessionOptions() {
+    if (!els.sessionSelect) return;
+    const entry = ensureUser(state.userId);
+    const sessions = [...entry.sessions].sort(
+      (a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0),
+    );
+    els.sessionSelect.replaceChildren();
+    for (const session of sessions) {
+      const option = document.createElement('option');
+      option.value = session.id;
+      option.textContent = sessionLabel(session);
+      els.sessionSelect.appendChild(option);
+    }
+    els.sessionSelect.value = state.sessionId;
+  }
+
+  function renderConversation() {
+    els.messageList.replaceChildren();
+    if (state.messages.length === 0) {
+      showWelcome();
+    } else {
+      state.messages.forEach((message) => appendMessage(message, false));
+      scrollToBottom();
+    }
   }
 
   function showTyping() {
@@ -248,7 +381,9 @@
     const text = String(displayText || '').trim();
     if (!text || state.busy) return;
 
+    const isFirstUserMessage = !state.messages.some((message) => message.role === 'user');
     appendMessage({ role: 'user', text });
+    if (isFirstUserMessage) updateSessionTitle(text);
     els.messageInput.value = '';
     resizeInput();
     setBusy(true);
@@ -314,15 +449,63 @@
     els.runtimeSelect.value = state.runtime;
     els.runtimeLabel.textContent = label;
     els.railRuntime.textContent = label;
+    renderSessionOptions();
   }
 
-  function resetConversation(notice = '') {
-    const oldSession = state.sessionId;
-    fetch(api(`/api/reset/${encodeURIComponent(oldSession)}`), { method: 'POST' }).catch(() => {});
-    state.sessionId = newSessionId();
-    writeStorage(STORAGE.session, state.sessionId);
-    state.messages = [];
-    saveMessages();
+  function activateUserSession(userId, sessionId) {
+    state.userId = userId;
+    state.sessionId = sessionId;
+    const entry = state.users[userId];
+    const session = entry && entry.sessions.find((item) => item.id === sessionId);
+    if (session && (session.runtime === 'yaml' || session.runtime === 'langgraph')) {
+      state.runtime = session.runtime;
+    }
+    state.messages = readSessionMessages(sessionId);
+    writeStorage(STORAGE.user, userId);
+    writeStorage(STORAGE.runtime, state.runtime);
+  }
+
+  function switchUser(userId) {
+    if (!userId || userId === state.userId) return;
+    saveCurrentSession();
+    const entry = ensureUser(userId);
+    const session = entry.sessions.find((item) => item.id === entry.activeSessionId)
+      || entry.sessions[0];
+    activateUserSession(userId, session.id);
+    updateRail();
+    renderConversation();
+    appendMessage({ role: 'system', text: `已切换到用户 ${userId}` });
+    checkHealth();
+  }
+
+  function switchSession(sessionId) {
+    if (!sessionId || sessionId === state.sessionId) return;
+    const entry = ensureUser(state.userId);
+    const session = entry.sessions.find((item) => item.id === sessionId);
+    if (!session) return;
+    saveCurrentSession();
+    entry.activeSessionId = sessionId;
+    saveUserStore();
+    activateUserSession(state.userId, sessionId);
+    updateRail();
+    renderConversation();
+    checkHealth();
+  }
+
+  function createSession(notice = '') {
+    saveCurrentSession();
+    const entry = ensureUser(state.userId);
+    const session = makeSession(state.runtime);
+    entry.sessions.unshift(session);
+    entry.activeSessionId = session.id;
+    const removed = entry.sessions.slice(MAX_SESSIONS);
+    entry.sessions = entry.sessions.slice(0, MAX_SESSIONS);
+    saveUserStore();
+    for (const oldSession of removed) {
+      removeStorage(messagesKey(oldSession.id));
+      fetch(api(`/api/reset/${encodeURIComponent(oldSession.id)}`), { method: 'POST' }).catch(() => {});
+    }
+    activateUserSession(state.userId, session.id);
     els.messageList.replaceChildren();
     updateRail();
     showWelcome();
@@ -378,10 +561,19 @@
   });
 
   els.userIdSelect.addEventListener('change', () => {
-    state.userId = els.userIdSelect.value;
-    writeStorage(STORAGE.user, state.userId);
-    updateRail();
-    appendMessage({ role: 'system', text: `已切换到用户 ${state.userId}` });
+    if (state.busy) {
+      els.userIdSelect.value = state.userId;
+      return;
+    }
+    switchUser(els.userIdSelect.value);
+  });
+
+  els.sessionSelect.addEventListener('change', () => {
+    if (state.busy) {
+      els.sessionSelect.value = state.sessionId;
+      return;
+    }
+    switchSession(els.sessionSelect.value);
   });
 
   els.runtimeSelect.addEventListener('change', () => {
@@ -389,11 +581,11 @@
     if (next === state.runtime) return;
     state.runtime = next;
     writeStorage(STORAGE.runtime, state.runtime);
-    resetConversation(`已切换到 ${RUNTIME_LABELS[state.runtime]}，开始新会话`);
+    createSession(`已切换到 ${RUNTIME_LABELS[state.runtime]}，开始新会话`);
   });
 
-  els.resetBtn.addEventListener('click', () => resetConversation());
-  els.railResetBtn.addEventListener('click', () => resetConversation());
+  els.resetBtn.addEventListener('click', () => createSession());
+  els.railResetBtn.addEventListener('click', () => createSession());
   els.settingsBtn.addEventListener('click', openSettings);
 
   els.settingsForm.addEventListener('submit', (event) => {
@@ -404,13 +596,8 @@
   });
 
   // 初始化
-  writeStorage(STORAGE.session, state.sessionId);
+  activateUserSession(state.userId, state.sessionId);
   updateRail();
-  if (state.messages.length === 0) {
-    showWelcome();
-  } else {
-    state.messages.forEach((message) => appendMessage(message, false));
-    scrollToBottom();
-  }
+  renderConversation();
   checkHealth();
 })();
