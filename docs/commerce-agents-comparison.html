@@ -532,7 +532,8 @@
         <h3>两条本地路径，一套业务核心</h3>
         <ul>
           <li>YAML 版：flowagent 引擎 + FlowPolicy + Action 适配器。</li>
-          <li>LangGraph 版：supervisor + 订单/物流/售后/RAG 子图。</li>
+          <li>LangGraph 版：supervisor + 订单/物流/售后/RAG 子图；独立实现，不 import flowagent。</li>
+          <li>共享层：两者只用 <code>ecs/core</code> 的服务、ORM、模型工厂与 GraphRAG。</li>
           <li>模型：Agnes 3.0 Flash → 2.5 Flash → Qwen3-8B 自动降级。</li>
           <li>部署：FastAPI / CLI / Docker MySQL + Neo4j。</li>
         </ul>

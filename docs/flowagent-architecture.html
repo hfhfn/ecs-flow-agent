@@ -428,7 +428,7 @@
       <h1>FlowAgent 双引擎架构</h1>
       <p class="hero-lead">
         一套业务能力，两种流程表达：YAML Flow 与原生 LangGraph StateGraph 并行。
-        两者共享 MySQL、Neo4j 与 GraphRAG。
+        LangGraph 版不依赖 flowagent，两者只共享 <code>ecs/core</code> 的业务能力、MySQL、Neo4j 与 GraphRAG。
       </p>
     </div>
     <div class="facts" aria-label="关键数字">
@@ -550,7 +550,8 @@
     <div class="section-head"><span class="section-num">02</span><h2 id="layers">业务分层：从入口到数据</h2></div>
     <p class="lead">
       同一张表同时读业务和技术：左边是用户感知的能力，右边是代码里的落点。
-      YAML 版新增一条业务流程，通常只动两处：<code>flows/*.yml</code> 声明步骤，<code>actions/*.py</code> 实现后端动作。
+      YAML 版新增一条业务流程，通常只动 <code>flows/*.yml</code> 与 <code>actions/*.py</code>；
+      LangGraph 版则在 <code>nodes/</code> 写节点、在 <code>graphs/</code> 连边。
     </p>
 
     <div class="table-scroll">
@@ -571,13 +572,13 @@
           </tr>
           <tr>
             <td class="layer-name">L3 编排</td>
-            <td><div class="pills"><span class="pill">PolicyEnsemble</span><span class="pill accent">FlowPolicy 100</span><span class="pill">EnterpriseSearch 50</span></div></td>
-            <td><code>flowagent/policies</code></td>
+            <td><div class="pills"><span class="pill">PolicyEnsemble</span><span class="pill accent">FlowPolicy 100</span><span class="pill">EnterpriseSearch 50</span><span class="pill">LangGraph supervisor</span></div></td>
+            <td><code>flowagent/policies</code><br><code>ecs/langgraph_app/graphs</code></td>
           </tr>
           <tr>
             <td class="layer-name">L4 业务</td>
             <td><div class="pills"><span class="pill">订单</span><span class="pill">物流</span><span class="pill">售后</span><span class="pill">商品知识问答</span></div></td>
-            <td><code>ecs/yaml_app/flows</code><br><code>ecs/yaml_app/actions</code><br><code>ecs/yaml_app/adapters</code></td>
+            <td><code>ecs/yaml_app/flows</code><br><code>ecs/yaml_app/actions</code><br><code>ecs/langgraph_app/nodes</code><br><code>ecs/core/services</code></td>
           </tr>
           <tr>
             <td class="layer-name">L5 数据</td>
@@ -595,49 +596,65 @@
   </section>
 
   <section class="section" aria-labelledby="deps">
-    <div class="section-head"><span class="section-num">03</span><h2 id="deps">代码依赖：A2 之后谁还依赖 flowagent</h2></div>
+    <div class="section-head"><span class="section-num">03</span><h2 id="deps">代码依赖：LangGraph 版是独立实现</h2></div>
     <p class="lead">
-      A2 不会把 flowagent 从 YAML 版里拿掉，也不会要求改引擎；它只是把业务逻辑从 Action 里抽走，
-      让 YAML 版和 LangGraph 版共享同一套纯业务服务。
-      <strong>ecs/core 是电商业务专属，不是通用库</strong>：它不进 flowagent，也不建议塞进 ecs/langgraph_app
-      让 YAML 版反向依赖；放在顶层是为了让两个运行时都不拥有它。
+      <code>ecs/langgraph_app</code> 没有 <code>import flowagent</code>，也不经过 flowagent 的 Agent、命令生成器或 Flow 解释器。
+      它直接用 LangGraph 的 <code>StateGraph</code> 描述流程，只共享 <code>ecs/core</code> 里的业务服务、数据库模型、模型工厂和 GraphRAG。
+      两者都使用 <code>langgraph</code> 库，但 YAML 版的图由 flowagent 固定、业务流程是 YAML 数据；LangGraph 版则手写 supervisor 与业务子图。
+    </p>
+    <p class="lead">
+      flowagent 是 <strong>YAML 运行时自己的引擎</strong>，不是两个运行时共用的框架。
+      <code>ecs/web_app/server.py</code> 同时托管两套运行时，但它只是启动与路由层；<code>ecs/tests/compare_versions.py</code>
+      同时 import 两边，仅用于行为对比。
     </p>
 
     <div class="table-scroll">
       <table class="matrix">
         <thead>
-          <tr><th>模块</th><th>角色</th><th>依赖 flowagent？</th><th>A2 之后</th></tr>
+          <tr><th>模块</th><th>角色</th><th>依赖 flowagent？</th><th>现状</th></tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>flowagent</strong></td>
             <td>引擎与运行时</td>
             <td class="no">—</td>
-            <td>不改</td>
+            <td>只服务 YAML 版</td>
           </tr>
           <tr>
-            <td><strong>ecs/core</strong><span class="pill accent" style="margin-left:8px">新增</span></td>
+            <td><strong>ecs/core</strong><span class="pill accent" style="margin-left:8px">共享</span></td>
             <td>电商业务核心：DB 模型、纯服务、GraphRAG 与模型 fallback</td>
             <td class="no">否</td>
-            <td>零 flowagent 依赖</td>
+            <td>零 flowagent 依赖，两边共享</td>
           </tr>
           <tr>
             <td><strong>ecs/yaml_app</strong>（YAML）</td>
             <td>YAML 流程声明 + 薄 Action 适配器</td>
             <td class="yes">是，运行时必须</td>
-            <td>依赖面缩到 Action 基类 + YAML 解释器</td>
+            <td>依赖 Action 基类 + YAML 解释器</td>
           </tr>
           <tr>
             <td><strong>ecs/yaml_app/adapters</strong></td>
             <td>flowagent 适配器（包装 ecs/core.rag）</td>
             <td class="yes">是：InformationRetrieval 基类</td>
-            <td>只保留适配层，实现已下沉</td>
+            <td>只保留适配层</td>
           </tr>
           <tr>
-            <td><strong>ecs/langgraph_app</strong><span class="pill accent" style="margin-left:8px">新增</span></td>
+            <td><strong>ecs/langgraph_app</strong><span class="pill accent" style="margin-left:8px">独立</span></td>
             <td>LangGraph StateGraph 并行实现</td>
-            <td class="no">可选 / 否</td>
-            <td>可直接调 ecs/core，不经过 flowagent</td>
+            <td class="no">否（零 import）</td>
+            <td>只依赖 ecs/core 与 langgraph</td>
+          </tr>
+          <tr>
+            <td><strong>ecs/web_app</strong></td>
+            <td>同源 API + 静态页，运行时切换</td>
+            <td class="yes">是（同时加载两套）</td>
+            <td>唯一同时接入两套运行时的入口</td>
+          </tr>
+          <tr>
+            <td><strong>ecs/tests</strong></td>
+            <td>YAML vs LangGraph 行为对比</td>
+            <td class="yes">是（仅对比用）</td>
+            <td>同时 import 两边，只读校验</td>
           </tr>
           <tr>
             <td><strong>data / models</strong></td>
@@ -649,17 +666,46 @@
       </table>
     </div>
 
-    <pre><span class="dim"># 现在</span>
-flowagent  ←  ecs/yaml_app(actions + flows)        <span class="dim"># 业务逻辑住在 Action 里</span>
+    <div class="split">
+      <div class="data-card">
+        <span class="kicker">LangGraph 版复用</span>
+        <h3>只共享 ecs/core</h3>
+        <ul>
+          <li><code>ecs/core/services</code>：订单 / 物流 / 售后查询与写入</li>
+          <li><code>ecs/core/db.py</code> + <code>orm.py</code>：MySQL 会话与实体</li>
+          <li><code>ecs/core/llm.py</code>：OpenAI 兼容模型工厂与 fallback 链</li>
+          <li><code>ecs/core/rag/graph_rag.py</code>：商品知识图谱检索</li>
+          <li><code>ecs/core/services/types.py</code>：跨运行时普通数据结构</li>
+        </ul>
+      </div>
+      <div class="data-card">
+        <span class="kicker">LangGraph 版不碰</span>
+        <h3>flowagent 运行时</h3>
+        <ul>
+          <li>Agent / MessageProcessor / 消息图</li>
+          <li>LLMCommandGenerator 与 command prompt</li>
+          <li>YAML Domain / Flows / Actions / 对话栈</li>
+          <li>FlowPolicy 与 EnterpriseSearchPolicy</li>
+          <li>flowagent 的 Action / Retriever 基类</li>
+        </ul>
+      </div>
+    </div>
 
-<span class="dim"># A2 之后</span>
-flowagent  ←  ecs/yaml_app(thin actions + flows)   <span class="dim"># 只留适配器与声明</span>
-ecs/core ←  ecs/yaml_app  +  ecs/langgraph_app         <span class="dim"># 纯业务服务，两边共享</span>
-ecs/langgraph_app →  flowagent                        <span class="dim"># 可选：只复用 LLM/Retriever 基建</span></pre>
+    <pre><span class="dim"># 当前依赖方向（已实现）</span>
+ecs/yaml_app/actions/*   →  flowagent.agent.actions.Action
+ecs/yaml_app/adapters/*  →  flowagent.retrieval.InformationRetrieval
+ecs/langgraph_app/*      →  <span class="dim">没有任何 flowagent import</span>
+
+ecs/yaml_app ─┐
+              ├─→  ecs/core  ─→  MySQL / Neo4j
+ecs/langgraph_app ─┘
+
+ecs/web_app/server.py         <span class="dim"># 同时加载两套运行时（托管层）</span>
+ecs/tests/compare_versions.py <span class="dim"># 同时 import 两边（只读对比）</span></pre>
 
     <div class="callout">
-      <p><strong>结论：</strong>YAML 版仍然依赖 flowagent，而且这是设计使然——flowagent 就是它的运行时。</p>
-      <p>A2 改变的是业务代码的位置：纯服务搬到 <code>ecs/core</code> 后不再知道 flowagent 的存在；LangGraph 版可以做到完全不依赖 flowagent。</p>
+      <p><strong>结论：</strong>LangGraph 版是独立实现，不是 flowagent 的子 agent，也不经过 flowagent。</p>
+      <p>YAML 版仍然依赖 flowagent，因为 flowagent 就是它的运行时；两者共享的是 <code>ecs/core</code> 的业务能力，而不是流程引擎。</p>
     </div>
   </section>
 
@@ -784,13 +830,13 @@ ecs/langgraph_app →  flowagent                        <span class="dim"># 可�
       <div class="module">
         <span class="path">ecs/langgraph_app/ &nbsp;<span class="pill accent">新增</span></span>
         <h3>LangGraph 并行应用</h3>
-        <p>基于 LangGraph 1.x：State、supervisor、订单 / 物流 / 售后 / 知识问答子图（已实现）。独立入口，不经过 flowagent。</p>
+        <p>基于 LangGraph 1.x：State、supervisor、订单 / 物流 / 售后 / 知识问答子图（已实现）。独立入口，不 import flowagent，只调用 ecs/core 与 langgraph。</p>
         <p class="files">state.py · llm.py · graphs/ · nodes/ · app.py</p>
       </div>
       <div class="module">
         <span class="path">frontend/ + ecs/web_app/</span>
         <h3>电商客服前端</h3>
-        <p>原生 HTML/CSS/JS 聊天界面；同源 FastAPI 支持 YAML Flow / LangGraph 运行时切换，含订单 / 物流 / 售后快捷入口、订单按钮卡片、用户切换与会话保存。</p>
+        <p>原生 HTML/CSS/JS 聊天界面；同源 FastAPI 支持 YAML Flow / LangGraph 运行时切换，含订单 / 物流 / 售后快捷入口、订单按钮卡片、用户切换与按用户隔离的多会话历史。</p>
         <p class="files">index.html · styles.css · app.js · server.py</p>
       </div>
       <div class="module">
@@ -813,7 +859,7 @@ ecs/langgraph_app →  flowagent                        <span class="dim"># 可�
 
     <div class="callout">
       <p><strong>依赖方向：</strong><code>ecs/yaml_app</code> 与 <code>ecs/langgraph_app</code> 都向下依赖 <code>ecs/core</code>；<code>ecs/core</code> 不依赖任何运行时；<code>flowagent</code> 不依赖业务。</p>
-      <p><code>ecs/langgraph_app</code> 不是 flowagent 的子 agent，而是与 <code>ecs/yaml_app</code> 平级的另一个运行时。</p>
+      <p><code>ecs/langgraph_app</code> 不是 flowagent 的子 agent，而是与 <code>ecs/yaml_app</code> 平级的另一个运行时；它不 import flowagent，只共享 <code>ecs/core</code>。</p>
     </div>
   </section>
 
