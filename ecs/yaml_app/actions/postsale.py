@@ -16,6 +16,44 @@ from ecs.core.services import postsale
 
 logger = logging.getLogger(__name__)
 
+_POSTSALE_TYPES = {"退款", "退货", "换货"}
+_TYPE_ALIASES = {
+    "1": "退款",
+    "仅退款": "退款",
+    "退款": "退款",
+    "2": "退货",
+    "退货退款": "退货",
+    "退货": "退货",
+    "3": "换货",
+    "换货": "换货",
+}
+
+
+def _normalize_postsale_type(value: Any) -> Optional[str]:
+    """把“1/退货退款”等用户输入归一化成服务层支持的三种类型。"""
+    if value is None:
+        return None
+    text = str(value).strip()
+    return _TYPE_ALIASES.get(text, text)
+
+
+def _normalize_postsale_reason(value: Any, order_id: Any) -> Optional[str]:
+    """把用户选择的序号映射成具体售后原因。"""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if text.isdigit() and order_id and order_id != "false":
+        try:
+            reasons = postsale.list_reasons(str(order_id))
+        except Exception:
+            reasons = []
+        index = int(text) - 1
+        if 0 <= index < len(reasons):
+            return str(reasons[index])
+        if index == len(reasons):
+            return "其他原因"
+    return text
+
 
 class ActionAskOrderIdAfterDelivered(Action):
     """查询已签收的订单，用于售后申请。"""
@@ -37,7 +75,8 @@ class ActionAskOrderIdAfterDelivered(Action):
             order_infos = postsale.list_orders_after_delivered(user_id)
             if not order_infos:
                 result.add_response("您没有可申请售后的订单。")
-                tracker.set_slot("order_id", "NO_ORDER")
+                tracker.set_slot("order_id", "false")
+                tracker.set_slot("postsale_eligible", False)
                 return result
 
             buttons = []
@@ -77,6 +116,7 @@ class ActionCheckPostsaleEligible(Action):
     ) -> ActionResult:
         result = ActionResult()
         order_id = tracker.get_slot("order_id")
+        tracker.set_slot("postsale_eligible", False)
 
         if not order_id or order_id == "false":
             result.add_response("请先选择要申请售后的订单。")
@@ -86,19 +126,15 @@ class ActionCheckPostsaleEligible(Action):
             eligibility = postsale.check_eligible(order_id)
             if not eligibility.order_found:
                 result.add_response("未找到该订单。")
-                tracker.set_slot("order_id", "NO_ORDER")
+                tracker.set_slot("order_id", "false")
                 return result
 
             if not eligibility.eligible:
                 result.add_response(eligibility.message or "该订单暂不支持售后。")
                 return result
 
-            message = f"订单 {order_id} 符合售后条件。\n"
-            message += "请选择售后类型：\n"
-            message += "1. 退款 - 仅退款不退货\n"
-            message += "2. 退货 - 退货并退款\n"
-            message += "3. 换货 - 退回商品换新\n"
-            result.add_response(message)
+            tracker.set_slot("postsale_eligible", True)
+            result.add_response(f"订单 {order_id} 符合售后条件。")
 
         except Exception as e:
             logger.error(f"检查售后资格失败: {e}")
@@ -127,10 +163,24 @@ class ActionAskPostsaleReason(Action):
             reasons = postsale.list_reasons(order_id)
             if reasons:
                 message = "请选择售后原因：\n"
+                buttons = []
                 for index, reason in enumerate(reasons, 1):
                     message += f"{index}. {reason}\n"
+                    safe_reason = str(reason).replace('"', "")
+                    buttons.append(
+                        {
+                            "title": reason,
+                            "payload": f'/SetSlots(postsale_reason="{safe_reason}")',
+                        }
+                    )
                 message += f"{len(reasons) + 1}. 其他原因\n"
-                result.add_response(message)
+                buttons.append(
+                    {
+                        "title": "其他原因",
+                        "payload": '/SetSlots(postsale_reason="其他原因")',
+                    }
+                )
+                result.add_response(message, buttons=buttons)
             else:
                 result.add_response("请输入售后原因：")
         except Exception as e:
@@ -158,6 +208,19 @@ class ActionApplyPostsale(Action):
         postsale_type = tracker.get_slot("postsale_type")
         postsale_reason = tracker.get_slot("postsale_reason")
 
+        postsale_type = _normalize_postsale_type(postsale_type)
+        postsale_reason = _normalize_postsale_reason(postsale_reason, order_id)
+        if postsale_type is not None:
+            tracker.set_slot("postsale_type", postsale_type)
+        if postsale_reason is not None:
+            tracker.set_slot("postsale_reason", postsale_reason)
+
+        if not order_id or order_id == "false":
+            result.add_response("请先选择要申请售后的订单。")
+            return result
+        if postsale_type not in _POSTSALE_TYPES:
+            result.add_response("请选择有效的售后类型：退款、退货或换货。")
+            return result
         if not all([order_id, postsale_type, postsale_reason]):
             result.add_response("售后信息不完整，请重新申请。")
             return result

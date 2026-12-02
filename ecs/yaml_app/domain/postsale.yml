@@ -6,14 +6,14 @@ version: "3.1"
 
 # 售后相关槽位
 slots:
-  postsale_order_id:
-    type: text
-    description: 售后订单ID
-  
+  postsale_eligible:
+    type: bool
+    description: 订单是否满足售后条件
+
   postsale_type:
     type: text
-    description: 售后类型（退货/换货）
-  
+    description: 售后类型（退款/退货/换货）
+
   postsale_reason:
     type: text
     description: 售后原因
@@ -21,12 +21,21 @@ slots:
 # 售后相关响应
 responses:
   utter_ask_postsale_type:
-    - text: "请选择售后类型：\n1. 退货退款\n2. 换货"
-  
+    - text: "请选择售后类型："
+      buttons:
+        - title: "退款（仅退款不退货）"
+          payload: '/SetSlots(postsale_type="退款")'
+        - title: "退货退款"
+          payload: '/SetSlots(postsale_type="退货")'
+        - title: "换货"
+          payload: '/SetSlots(postsale_type="换货")'
+
   utter_ask_postsale_reason:
     - text: "请说明您申请售后的原因："
 
 # 售后相关Action声明
 actions:
+  - action_ask_order_id_after_delivered
   - action_check_postsale_eligible
+  - action_ask_postsale_reason
   - action_apply_postsale

@@ -19,6 +19,7 @@ slots:
 
   order_id:  # 订单ID
     type: text
+    description: 订单ID
     mappings:
       - type: controlled  # 从action中获取值
 

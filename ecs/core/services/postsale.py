@@ -29,6 +29,7 @@ def list_orders_after_delivered(user_id: str) -> list[OrderSummary]:
             .filter(
                 OrderInfo.user_id == user_id,
                 OrderInfo.order_status != "已取消",
+                OrderInfo.order_status != "售后中",
                 OrderStatus.status_code >= 330,
             )
             .order_by(OrderInfo.create_time.desc())
@@ -56,6 +57,11 @@ def check_eligible(order_id: str) -> PostsaleEligibility:
             return PostsaleEligibility(
                 eligible=False,
                 message="抱歉，该订单当前状态不支持售后申请。需要订单已签收后才能申请售后。",
+            )
+        if order.order_status == "售后中":
+            return PostsaleEligibility(
+                eligible=False,
+                message="该订单已有售后处理中，请勿重复申请。",
             )
 
         check_time = order.delivered_time or order.create_time
@@ -113,12 +119,15 @@ def apply_postsale(
         if not order:
             return PostsaleApplyResult(created_count=0, error="未找到该订单。")
 
-        status_map = {
-            "退款": "退款待审核",
-            "退货": "退货待审核",
-            "换货": "换货待审核",
-        }
-        initial_status = status_map.get(postsale_type, "退款待审核")
+        if postsale_type not in ("退款", "退货", "换货"):
+            return PostsaleApplyResult(
+                created_count=0,
+                error="售后类型无效，请选择退款、退货或换货。",
+            )
+
+        # postsale_status 字典表只定义了“审核中/退款中/退货中/换发货”等状态。
+        # 新提交的申请统一进入“审核中”。
+        initial_status = "审核中"
 
         created = 0
         for detail in order.order_detail:
