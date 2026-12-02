@@ -408,7 +408,7 @@
 
       const messages = Array.isArray(data.messages) ? data.messages : [];
       if (messages.length === 0) {
-        appendMessage({ role: 'bot', text: '处理完成，但暂时没有返回内容。' });
+        appendMessage({ role: 'bot', text: '抱歉，我没有理解您的需求。您可以试试：查询订单、查询物流或申请售后。' });
       } else {
         for (let index = 0; index < messages.length; index += 1) {
           if (index > 0) await wait(140);
